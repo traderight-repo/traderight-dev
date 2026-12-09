@@ -29,6 +29,5 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
     if (code.startsWith("USER_ALREADY_EXISTS")) return { errors: { email: "An account with this email already exists." }, values };
     return { errors: { form: e.message || "Could not create your account. Please try again." }, values };
   }
-  // shortcut: lands on home until Task 4/5 add the licence-upload and status pages
-  redirect("/");
+  redirect("/licence");
 }

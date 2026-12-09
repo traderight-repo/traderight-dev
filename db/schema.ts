@@ -102,3 +102,18 @@ export const accountRelations = relations(account, ({ one }) => ({
     references: [user.id],
   }),
 }));
+
+// One row per uploaded licence photo; storageKey is nulled when the image is purged.
+export const licenceSubmission = pgTable(
+  "licence_submission",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    storageKey: text("storage_key"),
+    submittedAt: timestamp("submitted_at").defaultNow().notNull(),
+    reviewedAt: timestamp("reviewed_at"),
+    outcome: text("outcome"), // null = awaiting review | approved | declined
+    purgedAt: timestamp("purged_at"),
+  },
+  (t) => [index("licence_submission_userId_idx").on(t.userId)],
+);
