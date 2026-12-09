@@ -19,3 +19,34 @@ export async function sendTemplate(to: string, template: string, variables: Reco
     await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
   }
 }
+
+export type MemberStatusEmail = "approved" | "declined" | "suspended" | "restored";
+
+const STATUS_TEMPLATES: Record<MemberStatusEmail, string> = {
+  approved: "licence-approved",
+  declined: "licence-declined",
+  suspended: "account-suspended",
+  restored: "account-restored",
+};
+
+/**
+ * Tell a member their status changed. Never throws: failures are logged, so a send can't undo an
+ * admin decision. Call it after the decision is committed.
+ * `at` identifies the decision: pass the stored decision timestamp so retries of the same decision
+ * send once, while a later decision (e.g. a second decline) gets a new key and does send.
+ */
+export async function sendStatusEmail(
+  user: { id: string; email: string; name: string },
+  status: MemberStatusEmail,
+  reason?: string,
+  at: Date = new Date(),
+): Promise<void> {
+  const variables: Record<string, string> = { NAME: user.name };
+  if (reason) variables.REASON = reason;
+  try {
+    const id = await sendTemplate(user.email, STATUS_TEMPLATES[status], variables, `status/${user.id}/${status}/${at.getTime()}`);
+    console.info("status email sent", status, id);
+  } catch (e) {
+    console.error("status email failed", status, user.id, e);
+  }
+}
