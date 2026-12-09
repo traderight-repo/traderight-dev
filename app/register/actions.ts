@@ -1,0 +1,34 @@
+"use server";
+
+import { APIError } from "better-auth/api";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { type FieldErrors, validateMember } from "@/lib/member";
+
+export type RegisterState = { errors: FieldErrors; values: Record<string, string> };
+
+const FIELDS = ["name", "email", "password", "phone", "licenceNumber", "homeRegion"] as const;
+
+export async function register(_prev: RegisterState, formData: FormData): Promise<RegisterState> {
+  const input = Object.fromEntries(FIELDS.map((f) => [f, String(formData.get(f) ?? "")]));
+  const { password, ...values } = input; // never echo the password back
+
+  // all field errors at once for the form; the auth hook re-checks as the real guard
+  const v = validateMember({ ...input, licenceState: "WA" });
+  const errors: FieldErrors = v.ok ? {} : { ...v.errors };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) errors.email = "Enter a valid email address.";
+  if (password.length < 8 || password.length > 128) errors.password = "Use 8–128 characters.";
+  if (Object.keys(errors).length || !v.ok) return { errors, values };
+
+  try {
+    await auth.api.signUpEmail({ body: { ...v.data, email: input.email.trim(), password } });
+  } catch (e) {
+    if (!(e instanceof APIError)) throw e;
+    const code = String(e.body?.code ?? "");
+    if (code === "LICENCE_TAKEN") return { errors: { licenceNumber: e.message }, values };
+    if (code.startsWith("USER_ALREADY_EXISTS")) return { errors: { email: "An account with this email already exists." }, values };
+    return { errors: { form: e.message || "Could not create your account. Please try again." }, values };
+  }
+  // shortcut: lands on home until Task 4/5 add the licence-upload and status pages
+  redirect("/");
+}

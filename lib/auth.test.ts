@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "vitest";
 import { eq, like } from "drizzle-orm";
-import { auth } from "@/lib/auth";
+import { auth, LICENCE_TAKEN } from "@/lib/auth";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 
@@ -10,9 +10,9 @@ const body = (n: string) => ({
   password: "correct-horse-battery",
   name: "Test Sparky",
   phone: "0400000000",
-  licenceNumber: `EW${run}${n}`,
+  licenceNumber: `EW${String(run).slice(-6)}${n}`,
   licenceState: "WA",
-  homeRegion: "Perth",
+  homeRegion: "Perth North",
 });
 const find = async (n: string) =>
   (await db.select().from(user).where(eq(user.email, body(n).email)))[0];
@@ -20,8 +20,8 @@ const find = async (n: string) =>
 afterAll(() => db.delete(user).where(like(user.email, `test+${run}-%`)));
 
 test("sign-up creates a pending member", async () => {
-  await auth.api.signUpEmail({ body: body("a") });
-  const row = await find("a");
+  await auth.api.signUpEmail({ body: body("1") });
+  const row = await find("1");
   expect(row.verificationStatus).toBe("pending");
   expect(row.role).toBe("member");
 });
@@ -29,8 +29,20 @@ test("sign-up creates a pending member", async () => {
 test("sign-up cannot self-set verification status", async () => {
   const rejected = await auth.api
     // @ts-expect-error input:false field — simulating a forged request
-    .signUpEmail({ body: { ...body("b"), verificationStatus: "verified" } })
+    .signUpEmail({ body: { ...body("2"), verificationStatus: "verified" } })
     .then(() => false, () => true);
-  const row = await find("b");
+  const row = await find("2");
   expect(rejected || row?.verificationStatus === "pending").toBe(true);
+});
+
+test("duplicate licence number is rejected with a clear error", async () => {
+  // body("1") was registered above; same licence, different email, spaced/lowercase input
+  const dupe = { ...body("3"), licenceNumber: body("1").licenceNumber.toLowerCase().replace("ew", "ew ") };
+  await expect(auth.api.signUpEmail({ body: dupe })).rejects.toThrow(LICENCE_TAKEN);
+  expect(await find("3")).toBeUndefined();
+});
+
+test("direct API sign-up still enforces member rules", async () => {
+  await expect(auth.api.signUpEmail({ body: { ...body("4"), licenceState: "NSW" } })).rejects.toThrow(/WA/);
+  expect(await find("4")).toBeUndefined();
 });
