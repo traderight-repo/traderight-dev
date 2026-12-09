@@ -117,3 +117,17 @@ export const licenceSubmission = pgTable(
   },
   (t) => [index("licence_submission_userId_idx").on(t.userId)],
 );
+
+// Append-only: the app only ever inserts here. No FKs, so the trail outlives deleted accounts.
+export const adminAuditLog = pgTable(
+  "admin_audit_log",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    adminId: text("admin_id").notNull(),
+    targetUserId: text("target_user_id").notNull(),
+    action: text("action").notNull(), // approve | decline | suspend | restore
+    reason: text("reason"), // required for decline/suspend; shown to the member
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("admin_audit_log_targetUserId_idx").on(t.targetUserId)],
+);

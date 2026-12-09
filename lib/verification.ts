@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { licenceSubmission, user } from "@/db/schema";
 import { deleteLicence, imageType, putLicence } from "@/lib/storage";
@@ -28,5 +28,18 @@ export async function submitLicence(userId: string, file: File): Promise<string 
   }
   if (member.status === "declined") await db.update(user).set({ verificationStatus: "pending" }).where(eq(user.id, userId));
   if (open?.storageKey) await deleteLicence(open.storageKey);
+  // declined photos are kept until the member re-uploads; this new photo replaces them
+  await purgeLicences(userId, eq(licenceSubmission.outcome, "declined"));
   return null;
+}
+
+/** Deletes a member's stored photos (optionally only rows matching `where`) and marks those rows purged. */
+export async function purgeLicences(userId: string, where?: SQL) {
+  const owned = and(eq(licenceSubmission.userId, userId), isNotNull(licenceSubmission.storageKey), where);
+  const rows = await db.select({ id: licenceSubmission.id, key: licenceSubmission.storageKey }).from(licenceSubmission).where(owned);
+  if (!rows.length) return;
+  // blob first: if it fails the row still points at the live object, so nothing is silently orphaned
+  await deleteLicence(rows.map((r) => r.key!));
+  await db.update(licenceSubmission).set({ storageKey: null, purgedAt: new Date() })
+    .where(inArray(licenceSubmission.id, rows.map((r) => r.id)));
 }

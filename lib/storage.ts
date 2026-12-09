@@ -20,4 +20,4 @@ export async function putLicence(userId: string, bytes: ArrayBuffer, type: { ext
   return url;
 }
 
-export const deleteLicence = (storageKey: string) => del(storageKey);
+export const deleteLicence = (storageKey: string | string[]) => del(storageKey);
