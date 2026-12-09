@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { adminAuditLog, licenceSubmission, user } from "@/db/schema";
 import { purgeLicences } from "@/lib/verification";
+import { sendStatusEmail } from "@/lib/email";
 
 export const ADMIN_ACTIONS = ["approve", "decline", "suspend", "restore"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
@@ -25,7 +26,7 @@ export async function reviewMember(adminId: string, targetUserId: string, action
   reason = reason.trim();
   if ((action === "decline" || action === "suspend") && !reason) return "Give a reason. The member will see it.";
 
-  const [target] = await db.select({ status: user.verificationStatus }).from(user).where(eq(user.id, targetUserId));
+  const [target] = await db.select({ id: user.id, email: user.email, name: user.name, status: user.verificationStatus }).from(user).where(eq(user.id, targetUserId));
   if (!target) return "Member not found.";
   if (!FROM[action].includes(target.status)) return `Can't ${action} a member who is ${target.status}.`;
 
@@ -53,17 +54,14 @@ export async function reviewMember(adminId: string, targetUserId: string, action
       db.update(licenceSubmission).set({ outcome, reviewedAt: now }).where(eq(licenceSubmission.id, open.id)),
       audit,
     ]);
-    if (action === "approve") {
-      // TODO(email): notify verified
-    } else {
-      // TODO(email): notify declined
-    }
+    // after the decision is committed; sendStatusEmail never throws, `now` keys idempotency per decision
+    await sendStatusEmail(target, action === "approve" ? "approved" : "declined", reason, now);
     return null;
   }
 
   if (action === "suspend") {
     await db.batch([setStatus("suspended"), audit]);
-    // TODO(email): notify suspended
+    await sendStatusEmail(target, "suspended", reason, now);
     return null;
   }
 
@@ -71,7 +69,7 @@ export async function reviewMember(adminId: string, targetUserId: string, action
   const [approved] = await db.select({ id: licenceSubmission.id }).from(licenceSubmission)
     .where(and(eq(licenceSubmission.userId, targetUserId), eq(licenceSubmission.outcome, "approved")));
   await db.batch([setStatus(approved ? "verified" : "pending"), audit]);
-  // TODO(email): notify restored
+  await sendStatusEmail(target, "restored", undefined, now);
   return null;
 }
 

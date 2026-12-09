@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { eq, inArray } from "drizzle-orm";
 import { del, head } from "@vercel/blob";
@@ -7,6 +7,7 @@ import { adminAuditLog, licenceSubmission, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { latestReason, reviewMember } from "@/lib/admin";
 import { submitLicence } from "@/lib/verification";
+import { sendStatusEmail } from "@/lib/email";
 
 const run = Date.now();
 const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], "licence.jpg");
@@ -107,4 +108,16 @@ test("restoring a never-verified member puts them back to pending", async () => 
   expect(await reviewMember(adminId, otherId, "suspend", "Duplicate account")).toBeNull();
   expect(await reviewMember(adminId, otherId, "restore")).toBeNull();
   expect((await db.select().from(user).where(eq(user.id, otherId)))[0].verificationStatus).toBe("pending");
+});
+
+test("admin decisions email the member; rejected attempts send nothing", async () => {
+  const send = vi.mocked(sendStatusEmail);
+  send.mockClear();
+  expect(await reviewMember(adminId, memberId, "suspend")).toMatch(/reason/); // rejected
+  expect(await reviewMember(adminId, memberId, "suspend", "Spam")).toBeNull();
+  expect(await reviewMember(adminId, memberId, "restore")).toBeNull();
+  expect(send.mock.calls.map(([u, status, reason]) => [u.id, status, reason])).toEqual([
+    [memberId, "suspended", "Spam"],
+    [memberId, "restored", undefined],
+  ]);
 });
