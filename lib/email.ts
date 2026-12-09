@@ -42,7 +42,8 @@ export async function sendStatusEmail(
   at: Date = new Date(),
 ): Promise<void> {
   const variables: Record<string, string> = { NAME: user.name };
-  if (reason) variables.REASON = reason;
+  // only these templates show a reason; an optional approve note stays internal
+  if (reason && (status === "declined" || status === "suspended")) variables.REASON = reason;
   try {
     const id = await sendTemplate(user.email, STATUS_TEMPLATES[status], variables, `status/${user.id}/${status}/${at.getTime()}`);
     console.info("status email sent", status, id);
