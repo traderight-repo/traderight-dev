@@ -3,6 +3,7 @@ import { eq, like } from "drizzle-orm";
 import { auth, LICENCE_TAKEN } from "@/lib/auth";
 import { db } from "@/db";
 import { user } from "@/db/schema";
+import { sendTemplate } from "@/lib/email";
 
 const run = Date.now();
 const body = (n: string) => ({
@@ -24,6 +25,15 @@ test("sign-up creates a pending member", async () => {
   const row = await find("1");
   expect(row.verificationStatus).toBe("pending");
   expect(row.role).toBe("member");
+});
+
+test("sign-up sends the verify-email template with a link", async () => {
+  await auth.api.signUpEmail({ body: body("7") });
+  expect(sendTemplate).toHaveBeenCalledWith(
+    body("7").email, "verify-email",
+    expect.objectContaining({ NAME: "Test Sparky", VERIFY_URL: expect.stringContaining("/verify-email?token=") }),
+    expect.stringMatching(/^verify\//),
+  );
 });
 
 test("sign-up cannot self-set verification status", async () => {

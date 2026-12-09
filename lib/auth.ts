@@ -7,13 +7,25 @@ import * as schema from "@/db/schema";
 import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { validateMember } from "@/lib/member";
+import { sendTemplate } from "@/lib/email";
 
 export const LICENCE_TAKEN = "This licence number is already registered. Contact support if this is your licence.";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
-  // shortcut: email verification not required yet, turn on in Task 8 once Resend is wired
+  // shortcut: verification email is sent but not required yet; set requireEmailVerification once
+  // register shows a "check your email" step (signUp then returns no session, so /licence would bounce)
   emailAndPassword: { enabled: true },
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    // not awaited: never block or fail sign-up on the email send
+    sendVerificationEmail: async ({ user, url, token }) => {
+      sendTemplate(user.email, "verify-email", { NAME: user.name, VERIFY_URL: url }, `verify/${token.slice(-43)}`)
+        .then((id) => console.info("verify email sent", id))
+        .catch((e) => console.error(e));
+    },
+  },
   user: {
     additionalFields: {
       phone: { type: "string", required: true },
