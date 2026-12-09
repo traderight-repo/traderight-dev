@@ -30,10 +30,10 @@ test.afterAll(async () => {
   await db.delete(user).where(inArray(user.email, members.map((m) => m.email)));
 });
 
-test("signed-out visitors are sent to /sign-in", async ({ page }) => {
+test("signed-out visitors see home; every gated page sends them to /sign-in", async ({ page }) => {
   for (const path of paths) {
     await page.goto(path);
-    await expect(page, path).toHaveURL("/sign-in");
+    await expect(page, path).toHaveURL(path === "/" ? "/" : "/sign-in");
   }
 });
 
