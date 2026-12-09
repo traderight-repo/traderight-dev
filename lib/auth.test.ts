@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
 import { auth, LICENCE_TAKEN } from "@/lib/auth";
 import { db } from "@/db";
@@ -34,6 +34,20 @@ test("sign-up sends the verify-email template with a link", async () => {
     expect.objectContaining({ NAME: "Test Sparky", VERIFY_URL: expect.stringContaining("/verify-email?token=") }),
     expect.stringMatching(/^verify\//),
   );
+});
+
+test("password reset request sends the reset-password template with the token link", async () => {
+  await auth.api.signUpEmail({ body: body("8") });
+  await auth.api.requestPasswordReset({ body: { email: body("8").email, redirectTo: "/reset-password" } });
+  const call = vi.mocked(sendTemplate).mock.calls.find((c) => c[1] === "reset-password" && c[0] === body("8").email);
+  const token = call![3].replace(/^reset\//, "");
+  expect(call![2]).toEqual({ NAME: "Test Sparky", RESET_URL: expect.stringContaining(`/reset-password/${token}?callbackURL=`) });
+});
+
+test("password reset for an unknown email sends nothing and does not error", async () => {
+  const email = `test+${run}-nobody@traderight.test`;
+  await expect(auth.api.requestPasswordReset({ body: { email } })).resolves.toMatchObject({ status: true });
+  expect(vi.mocked(sendTemplate).mock.calls.some((c) => c[0] === email)).toBe(false);
 });
 
 test("sign-up cannot self-set verification status", async () => {

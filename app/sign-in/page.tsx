@@ -9,6 +9,9 @@ export default function SignInPage() {
       <h1 className="mb-8 text-2xl font-semibold">Sign in</h1>
       <SignInForm />
       <p className="mt-6 text-sm">
+        <Link href="/forgot-password" className="underline">Forgot password?</Link>
+      </p>
+      <p className="mt-2 text-sm">
         New to TradeExchange? <Link href="/register" className="underline">Create an account</Link>
       </p>
     </main>

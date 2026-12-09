@@ -15,7 +15,16 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   // shortcut: verification email is sent but not required yet; set requireEmailVerification once
   // register shows a "check your email" step (signUp then returns no session, so /licence would bounce)
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    revokeSessionsOnPasswordReset: true,
+    // not awaited: an unknown email skips the send, so awaiting would leak which emails exist via timing
+    sendResetPassword: async ({ user, url, token }) => {
+      sendTemplate(user.email, "reset-password", { NAME: user.name, RESET_URL: url }, `reset/${token}`)
+        .then((id) => console.info("reset email sent", id))
+        .catch((e) => console.error(e));
+    },
+  },
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
