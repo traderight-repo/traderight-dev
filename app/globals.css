@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* TradeExchange theme, from docs/TradeRight TradeExchange.html. Light only: navy chrome on paper.
+   Never use amber for text on light backgrounds (fails WCAG AA); use navy or amber-dark (large text only). */
+@theme {
+  --color-navy: #16244a;
+  --color-navy-deep: #0f1a34;
+  --color-navy-input: #1f2f57;
+  --color-navy-line: #33436b;
+  --color-navy-muted: #9aa4bd;
+  --color-amber: #f4b70a;
+  --color-amber-dark: #b8850a;
+  --color-paper: #eceae2;
+  --color-card: #f7f6f1;
+  --color-line: #e2ddd0;
+  --color-muted: #5a6478;
+  --color-ok: #1f8a4c;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --radius-card: 10px;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --animate-fade-in: fade-in 0.3s ease;
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility bg-stripes {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.03) 0 2px, transparent 2px 34px);
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-navy;
+  }
+}
+
+/* form controls are styled here so one markup works on paper and inside NavyShell (.navy) */
+@layer components {
+  .field-label {
+    @apply font-mono text-[11px] tracking-[1.5px] text-muted uppercase;
+  }
+  .field-input {
+    @apply w-full rounded-card border border-line bg-white px-4 py-3 text-[15px] text-navy;
+  }
+  .field-error {
+    @apply text-sm text-red-700;
+  }
+  .navy .field-label {
+    @apply text-amber;
+  }
+  .navy .field-input {
+    @apply border-navy-line bg-navy-input text-white placeholder:text-navy-muted;
+  }
+  .navy .field-error {
+    @apply text-red-300;
+  }
 }

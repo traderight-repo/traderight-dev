@@ -1,3 +1,5 @@
+import { findSuburb } from "@/lib/suburbs";
+
 // Member-field rules shared by the sign-up hook (trust boundary) and the register form (UX).
 export const HOME_REGIONS = [
   "Perth Central",
@@ -14,6 +16,7 @@ export type MemberFields = {
   licenceNumber: string;
   licenceState: string;
   homeRegion: string;
+  homeSuburb?: string;
 };
 
 export type FieldErrors = Partial<Record<keyof MemberFields | "email" | "password" | "form", string>>;
@@ -38,10 +41,14 @@ export function validateMember(
   const licenceState = str(input.licenceState).toUpperCase() || "WA";
   if (licenceState !== "WA") errors.licenceState = "The pilot is open to WA-licensed electricians only.";
 
-  const homeRegion = str(input.homeRegion);
+  // optional until every sign-up path sends it; canonical name returned, and it implies the region when none is given
+  const suburb = input.homeSuburb == null || input.homeSuburb === "" ? null : findSuburb(input.homeSuburb);
+  if (suburb === undefined) errors.homeSuburb = "Choose your suburb from the list.";
+
+  const homeRegion = str(input.homeRegion) || suburb?.region || "";
   if (!(HOME_REGIONS as readonly string[]).includes(homeRegion)) errors.homeRegion = "Choose your home region.";
 
   return Object.keys(errors).length
     ? { ok: false, errors }
-    : { ok: true, data: { name, phone, licenceNumber, licenceState, homeRegion } };
+    : { ok: true, data: { name, phone, licenceNumber, licenceState, homeRegion, ...(suburb && { homeSuburb: suburb.name }) } };
 }

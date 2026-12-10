@@ -4,8 +4,8 @@ import { type FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { Button } from "../ui";
 
-const input = "w-full rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -40,14 +40,14 @@ export function ResetPasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <label htmlFor="password" className="text-sm font-medium">New password (8+ characters)</label>
-        <input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" className={input} />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="password" className="field-label">New password (8+ characters)</label>
+        <input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" className="field-input" />
       </div>
-      <p role="alert" className="text-sm text-red-600">{error}</p>
-      <button disabled={pending} className="rounded bg-black px-4 py-2 font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+      <p role="alert" className="field-error">{error}</p>
+      <Button variant="amber" disabled={pending}>
         {pending ? "Saving…" : "Set new password"}
-      </button>
+      </Button>
     </form>
   );
 }

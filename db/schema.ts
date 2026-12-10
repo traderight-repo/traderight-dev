@@ -1,5 +1,5 @@
-import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
+import { pgTable, text, timestamp, boolean, index, doublePrecision, integer, uniqueIndex, unique } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -20,6 +20,10 @@ export const user = pgTable("user", {
   licenceNumber: text("licence_number").notNull().unique(),
   licenceState: text("licence_state").notNull(),
   homeRegion: text("home_region").notNull(),
+  // nullable: members who registered before suburbs existed are prompted to set one
+  homeSuburb: text("home_suburb"),
+  homeLat: doublePrecision("home_lat"),
+  homeLng: doublePrecision("home_lng"),
   trade: text("trade").default("electrical"),
   verificationStatus: text("verification_status").notNull().default("pending"),
 });
@@ -130,4 +134,57 @@ export const adminAuditLog = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("admin_audit_log_targetUserId_idx").on(t.targetUserId)],
+);
+
+// A buyer's request for a part/tool. Location is the buyer's home suburb centroid at post time, never an address.
+export const exchangeRequest = pgTable(
+  "exchange_request",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    buyerId: text("buyer_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    category: text("category").notNull(), // parts | tools | equipment | hire
+    partNumber: text("part_number"),
+    description: text("description").notNull(),
+    photoUrl: text("photo_url"),
+    region: text("region").notNull(), // kept for admin filtering
+    suburb: text("suburb").notNull(),
+    lat: doublePrecision("lat").notNull(),
+    lng: doublePrecision("lng").notNull(),
+    status: text("status").notNull().default("open"), // open | accepted
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    acceptedAt: timestamp("accepted_at"),
+  },
+  (t) => [index("exchange_request_status_createdAt_idx").on(t.status, t.createdAt)],
+);
+
+export const offer = pgTable(
+  "offer",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    requestId: text("request_id").notNull().references(() => exchangeRequest.id, { onDelete: "cascade" }),
+    sellerId: text("seller_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    priceCents: integer("price_cents").notNull(),
+    details: text("details").notNull(),
+    pickupSuburb: text("pickup_suburb").notNull(),
+    status: text("status").notNull().default("pending"), // pending | accepted | closed
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    decidedAt: timestamp("decided_at"),
+  },
+  (t) => [
+    // race guard: at most one accepted offer per request, enforced by Postgres
+    uniqueIndex("offer_one_accepted").on(t.requestId).where(sql`status = 'accepted'`),
+    unique("offer_request_seller_unique").on(t.requestId, t.sellerId),
+  ],
+);
+
+export const message = pgTable(
+  "message",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    offerId: text("offer_id").notNull().references(() => offer.id, { onDelete: "cascade" }),
+    senderId: text("sender_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("message_offerId_createdAt_idx").on(t.offerId, t.createdAt)],
 );

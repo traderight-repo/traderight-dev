@@ -5,6 +5,8 @@ import { db } from "@/db";
 import { adminAuditLog, licenceSubmission, user } from "@/db/schema";
 import { requireLanding } from "@/lib/access";
 import { perthTime } from "@/lib/admin";
+import { Card } from "../../../ui";
+import { AdminShell } from "../../shell";
 import { ReviewForm } from "./form";
 
 export const instant = false; // per-request session check; no useful static shell
@@ -29,24 +31,28 @@ export default async function MemberPage({ params }: PageProps<"/admin/users/[id
   ];
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-12">
-      <Link href="/admin" className="text-sm underline">← Queue</Link>
-      <h1 className="mt-4 mb-6 text-2xl font-semibold">{member.name}</h1>
-      <dl className="mb-8 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+    <AdminShell>
+      <Link href="/admin" className="text-sm font-semibold underline">← Queue</Link>
+      <h1 className="mt-4 mb-6 text-[28px] font-extrabold tracking-[-0.5px]">{member.name}</h1>
+      <Card className="mb-6 bg-white">
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
         {fields.map(([k, v]) => (
-          <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd>{v}</dd></div>
+          <div key={k} className="contents"><dt className="font-mono text-[11px] tracking-[1.5px] text-muted uppercase">{k}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{v}</dd></div>
         ))}
       </dl>
+      </Card>
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- private, admin-only stream; next/image would cache it
-        <img src={`/admin/users/${id}/licence`} alt={`Licence photo submitted by ${member.name}`} className="mb-8 max-h-[600px] rounded border" />
+        <img src={`/admin/users/${id}/licence`} alt={`Licence photo submitted by ${member.name}`} className="mb-6 max-h-[600px] rounded-card border border-line" />
       ) : (
-        <p className="mb-8 text-sm text-zinc-600 dark:text-zinc-400">No licence photo stored (none submitted, or deleted after verification).</p>
+        <p className="mb-6 text-sm text-muted">No licence photo stored (none submitted, or deleted after verification).</p>
       )}
-      <ReviewForm userId={id} status={member.verificationStatus} hasOpen={!!open} />
+      <Card className="bg-white">
+        <ReviewForm userId={id} status={member.verificationStatus} hasOpen={!!open} />
+      </Card>
       {history.length > 0 && (
         <>
-          <h2 className="mt-10 mb-2 text-lg font-semibold">History</h2>
+          <h2 className="mt-8 mb-2 text-lg font-extrabold">History</h2>
           <ul className="space-y-1 text-sm">
             {history.map((h) => (
               <li key={h.id}>{perthTime(h.createdAt)} · {h.action}{h.reason && ` — ${h.reason}`}</li>
@@ -54,6 +60,6 @@ export default async function MemberPage({ params }: PageProps<"/admin/users/[id
           </ul>
         </>
       )}
-    </main>
+    </AdminShell>
   );
 }

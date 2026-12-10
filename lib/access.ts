@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 
@@ -15,6 +16,9 @@ export function landingFor(user: Member | null): string {
 }
 
 export async function currentUser() {
+  // Partial Prefetching prerenders an App Shell at runtime with headers available; the session DB query
+  // must not run there (its fetch is aborted when the prerender ends and better-auth then reports "no session").
+  await connection();
   return (await auth.api.getSession({ headers: await headers() }))?.user ?? null;
 }
 

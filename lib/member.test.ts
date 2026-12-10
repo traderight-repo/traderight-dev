@@ -23,3 +23,11 @@ test("reports every bad field at once", () => {
 test("rejects non-string values", () => {
   expect(validateMember({ ...good, licenceNumber: 123456 }).ok).toBe(false);
 });
+
+test("home suburb is optional, validated when present, and implies the region", () => {
+  expect(validateMember({ ...good, homeSuburb: "" }).ok).toBe(true);
+  const bad = validateMember({ ...good, homeSuburb: "Atlantis" });
+  expect(bad.ok ? [] : Object.keys(bad.errors)).toEqual(["homeSuburb"]);
+  const r = validateMember({ ...good, homeRegion: undefined, homeSuburb: "mandurah" });
+  expect(r.ok && [r.data.homeSuburb, r.data.homeRegion]).toEqual(["Mandurah", "Peel"]);
+});

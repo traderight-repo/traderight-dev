@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { requireLanding } from "@/lib/access";
+import { perthTime } from "@/lib/admin";
+import { formatPrice, listThreads } from "@/lib/exchange";
+import { Card } from "../../ui";
+
+export const instant = false; // per-request session check; no useful static shell
+
+export default async function MessagesPage() {
+  const user = await requireLanding("/exchange");
+  const threads = await listThreads(user.id);
+
+  return (
+    <>
+      <h1 className="mb-5 text-[26px] font-extrabold tracking-[-0.5px]">Messages</h1>
+      {threads.length === 0 ? (
+        <Card className="bg-white text-center">
+          <p className="font-bold">No conversations yet</p>
+          <p className="mt-1 text-sm text-muted">A chat opens here when a buyer accepts an offer.</p>
+        </Card>
+      ) : (
+        <ul className="overflow-hidden rounded-card border border-line bg-white">
+          {threads.map((t) => (
+            <li key={t.offerId} className="border-b border-line last:border-b-0">
+              <Link href={`/exchange/threads/${t.offerId}`} className="flex items-center gap-3.5 p-4 hover:bg-card">
+                <span aria-hidden className="flex size-[46px] flex-none items-center justify-center rounded-card bg-navy font-extrabold text-white">
+                  {t.otherFirstName.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex justify-between gap-2">
+                    <span className="text-[15px] font-bold">{t.otherFirstName}</span>
+                    <span className="flex-none text-xs text-muted">{perthTime(t.lastMessageAt ?? t.acceptedAt ?? new Date())}</span>
+                  </span>
+                  <span className="my-0.5 block truncate font-mono text-xs text-navy">
+                    {formatPrice(t.priceCents)} · {t.description}
+                  </span>
+                  <span className="block truncate text-[13.5px] text-muted">{t.lastMessage ?? "Offer accepted. Agree the pickup point."}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

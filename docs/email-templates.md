@@ -16,6 +16,9 @@ to users, and never block sign-up, password reset or an admin decision.
 | `licence-declined` | Admin declines the licence | We couldn't verify your licence | `NAME`, `REASON` |
 | `account-suspended` | Admin suspends the account | Your TradeExchange account is suspended | `NAME`, `REASON` (optional) |
 | `account-restored` | Admin restores the account | Your TradeExchange account is active again | `NAME` |
+| `offer-received` | A member makes an offer on your request | New offer on your TradeRight request | `NAME`, `PRICE`, `REQUEST` |
+| `offer-accepted` | The buyer accepts your offer | Your offer was accepted on TradeRight | `NAME`, `REQUEST`, `BUYER` |
+| `offer-closed` | The buyer accepts another offer on a request you offered on | A request you offered on is closed | `NAME`, `REQUEST` |
 
 Notes:
 - `REASON` is only sent when the admin gave one. In `account-suspended`, give `REASON` a fallback value in
@@ -34,3 +37,20 @@ sendStatusEmail(user: { id; email; name }, status: "approved" | "declined" | "su
 - Idempotency key is `status/<userId>/<status>/<at>`. Pass the stored decision timestamp as `at` so a retried
   call for the same decision sends once; a later decision (e.g. a second decline) has a new `at` and sends.
   Resend keeps idempotency keys for 24 hours.
+
+## Exchange emails from code
+
+```ts
+sendExchangeEmail(kind: "offer-received" | "offer-accepted" | "offer-closed", to: { id; email; name }, vars, key)
+```
+
+- Template alias = `kind`; `NAME` comes from `to.name`. Created and published via the Resend CLI
+  (ids: offer-received `ce27b696-2865-479c-94fe-c26247f77eaf`, offer-accepted `d5509b6a-8fba-4c23-874a-85f5a89f050d`,
+  offer-closed `18e3a834-bd34-40f9-aa38-c4ff0cfa2c27`), same style as `licence-approved`, no app links yet.
+- `PRICE` is passed already formatted with the dollar sign (e.g. `$45.50`); the template adds no `$`.
+- `REQUEST` is the request description; `sendExchangeEmail` truncates it to 80 characters. `BUYER` is the buyer's
+  first name.
+- Keys: `offer-received/<offerId>`, `offer-accepted/<offerId>`, `offer-closed/<offerId>` (one email per
+  recipient, since each closed offer has its own id). Never throws; an email failure can't undo an accept.
+- Fallbacks set in Resend: `NAME` "there", `PRICE` "a price", `REQUEST` "your request" / "their request" /
+  "a request", `BUYER` "The buyer".
