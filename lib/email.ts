@@ -52,12 +52,15 @@ export async function sendStatusEmail(
   }
 }
 
-export type ExchangeEmail = "offer-received" | "offer-accepted" | "offer-closed";
+export type ExchangeEmail =
+  | "offer-received" | "offer-accepted" | "offer-closed" | "offer-reopened"
+  | "exchange-confirm-requested" | "exchange-completed" | "exchange-cancelled";
 
 /**
  * Exchange notifications; the template alias is `kind`. Never throws (an email failure must not undo an
- * accept). Callers pass offer-received {PRICE, REQUEST}, offer-accepted {REQUEST, BUYER}, offer-closed {REQUEST}
- * and a key unique per event, e.g. `offer-received/${offerId}`.
+ * accept). Callers pass offer-received {PRICE, REQUEST}, offer-accepted {REQUEST, BUYER}, offer-closed {REQUEST},
+ * offer-reopened {REQUEST}, and exchange-confirm-requested / exchange-completed / exchange-cancelled {REQUEST, OTHER}
+ * (OTHER = the other member's first name), with a key unique per event, e.g. `offer-received/${offerId}`.
  */
 export async function sendExchangeEmail(
   kind: ExchangeEmail,

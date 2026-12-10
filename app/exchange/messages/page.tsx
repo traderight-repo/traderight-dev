@@ -6,6 +6,12 @@ import { Card } from "../../ui";
 
 export const instant = false; // per-request session check; no useful static shell
 
+const CHIP: Record<string, [string, string]> = {
+  accepted: ["In progress", "bg-[#fdeecb] text-[#8a6300]"],
+  completed: ["Completed", "bg-[#d7f0e0] text-[#1f6b3e]"],
+  cancelled: ["Didn't go ahead", "bg-line text-muted"],
+};
+
 export default async function MessagesPage() {
   const user = await requireLanding("/exchange");
   const threads = await listThreads(user.id);
@@ -28,13 +34,20 @@ export default async function MessagesPage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex justify-between gap-2">
-                    <span className="text-[15px] font-bold">{t.otherFirstName}</span>
+                    <span className="truncate text-[15px] font-bold">{t.otherFirstName}</span>
                     <span className="flex-none text-xs text-muted">{perthTime(t.lastMessageAt ?? t.acceptedAt ?? new Date())}</span>
                   </span>
                   <span className="my-0.5 block truncate font-mono text-xs text-navy">
                     {formatPrice(t.priceCents)} · {t.description}
                   </span>
-                  <span className="block truncate text-[13.5px] text-muted">{t.lastMessage ?? "Offer accepted. Agree the pickup point."}</span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[13.5px] text-muted">
+                      {t.lastMessage ?? (t.status === "accepted" ? "Offer accepted. Agree the pickup point." : "No messages.")}
+                    </span>
+                    {CHIP[t.status] && (
+                      <span className={`flex-none rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${CHIP[t.status][1]}`}>{CHIP[t.status][0]}</span>
+                    )}
+                  </span>
                 </span>
               </Link>
             </li>

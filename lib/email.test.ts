@@ -53,6 +53,10 @@ test.each([
   ["offer-received", { PRICE: "$45.50", REQUEST: "2x RCBO" }],
   ["offer-accepted", { REQUEST: "2x RCBO", BUYER: "Alex" }],
   ["offer-closed", { REQUEST: "2x RCBO" }],
+  ["offer-reopened", { REQUEST: "2x RCBO" }],
+  ["exchange-confirm-requested", { REQUEST: "2x RCBO", OTHER: "Alex" }],
+  ["exchange-completed", { REQUEST: "2x RCBO", OTHER: "Alex" }],
+  ["exchange-cancelled", { REQUEST: "2x RCBO", OTHER: "Alex" }],
 ] as const)("%s sends its template with NAME and the key", async (kind, vars) => {
   await sendExchangeEmail(kind, member, vars, `${kind}/o1`);
   expect(send).toHaveBeenCalledWith(

@@ -6,8 +6,8 @@ import { auth } from "@/lib/auth";
 import { sendExchangeEmail } from "@/lib/email";
 import { putRequestPhoto } from "@/lib/storage";
 import {
-  acceptOffer, canAccessThread, createRequest, getRequestForViewer, listFeed, listThreads, makeOffer, myRequests, parsePrice,
-  sendMessage, setHomeSuburb, threadFor,
+  acceptOffer, canAccessThread, cancelExchange, closeRequest, confirmCompletion, createRequest, getRequestForViewer, listFeed,
+  listThreads, makeOffer, myRequests, parsePrice, reopenRequest, sendMessage, setHomeSuburb, threadFor,
 } from "@/lib/exchange";
 
 // never hit Pusher (also mocked globally in vitest.setup.ts)
@@ -163,3 +163,107 @@ test("feed filters by radius, nearest first, excluding own requests", async () =
   expect((await feed("buyer", 50)).map((r) => r.id)).toEqual([mid]); // own excluded
   expect(await listFeed({ id: ids.nosub, homeLat: null, homeLng: null })).toEqual([]);
 });
+
+const reqRow = async (id: string) => (await db.select().from(exchangeRequest).where(eq(exchangeRequest.id, id)))[0];
+const offerRow = async (id: string) => (await db.select().from(offer).where(eq(offer.id, id)))[0];
+const kinds = () => emails.mock.calls.map((c) => c[0]);
+const LIFECYCLE = "Need a 40A isolator";
+
+/** A request with offers from `sellers`, the first one accepted. */
+async function accepted(...sellers: string[]) {
+  const reqId = await post("buyer", LIFECYCLE);
+  for (const k of sellers) expect(await makeOffer(ids[k], reqId, { price: "40", details: "Spare one", pickupSuburb: "Perth" })).toBeNull();
+  const { id: offerId } = await offerOf(reqId, sellers[0]);
+  expect(await acceptOffer(ids.buyer, offerId)).toBeNull();
+  return { reqId, offerId };
+}
+
+test("completion: first confirm asks the other, second completes", async () => {
+  const { reqId, offerId } = await accepted("s1");
+  expect(await confirmCompletion(ids.stranger, offerId)).toBeTruthy();
+  expect(await cancelExchange(ids.stranger, offerId)).toBeTruthy();
+  emails.mockClear();
+  expect(await confirmCompletion(ids.buyer, offerId)).toBeNull();
+  expect(await offerRow(offerId)).toMatchObject({ status: "accepted", buyerConfirmedAt: expect.any(Date), sellerConfirmedAt: null });
+  expect(emails.mock.calls).toEqual([
+    ["exchange-confirm-requested", expect.objectContaining({ id: ids.s1 }), { REQUEST: LIFECYCLE, OTHER: "buyer" }, `exchange-confirm/${offerId}`],
+  ]);
+  expect(await confirmCompletion(ids.buyer, offerId)).toBe("You've already confirmed this exchange.");
+
+  emails.mockClear();
+  expect(await confirmCompletion(ids.s1, offerId)).toBeNull();
+  expect(await offerRow(offerId)).toMatchObject({ status: "completed", completedAt: expect.any(Date) });
+  expect(await reqRow(reqId)).toMatchObject({ status: "completed", completedAt: expect.any(Date) });
+  expect(emails.mock.calls.map((c) => [c[0], c[1].id, c[3]]).sort()).toEqual([
+    ["exchange-completed", ids.buyer, `exchange-completed/${offerId}/${ids.buyer}`],
+    ["exchange-completed", ids.s1, `exchange-completed/${offerId}/${ids.s1}`],
+  ].sort());
+  expect(await cancelExchange(ids.buyer, offerId)).toBe("This exchange is no longer active.");
+  expect(await confirmCompletion(ids.s1, offerId)).toBe("This exchange is no longer active.");
+
+  // completed: still a thread, still open for messages
+  expect(await sendMessage(ids.s1, offerId, "Thanks!")).toBeNull();
+  expect(await threadFor(ids.buyer, offerId)).toMatchObject({ status: "completed", completedAt: expect.any(Date), cancelledByMe: false });
+  expect((await listThreads(ids.buyer)).find((t) => t.offerId === offerId)?.status).toBe("completed");
+}, 60_000);
+
+test("simultaneous confirms complete exactly once", async () => {
+  const { offerId } = await accepted("s1");
+  emails.mockClear();
+  expect(await Promise.all([confirmCompletion(ids.buyer, offerId), confirmCompletion(ids.s1, offerId)])).toEqual([null, null]);
+  expect((await offerRow(offerId)).status).toBe("completed");
+  expect(kinds().filter((k) => k === "exchange-completed")).toHaveLength(2);
+}, 60_000);
+
+test("didn't go ahead: read-only thread, reopen revives the closed offers, accept again", async () => {
+  const { reqId, offerId } = await accepted("s1", "s2");
+  const other = await offerOf(reqId, "s2");
+  expect(other.status).toBe("closed");
+  expect(await cancelExchange(ids.s1, offerId, "x".repeat(301))).toMatch(/300/);
+  expect(await reopenRequest(ids.buyer, reqId)).toBeTruthy(); // not cancelled yet
+
+  emails.mockClear();
+  expect(await cancelExchange(ids.s1, offerId, " Sold it elsewhere ")).toBeNull();
+  expect(await offerRow(offerId)).toMatchObject({ status: "cancelled", cancelledBy: ids.s1, cancelReason: "Sold it elsewhere", cancelledAt: expect.any(Date) });
+  expect((await reqRow(reqId)).status).toBe("cancelled");
+  expect(emails.mock.calls).toEqual([
+    ["exchange-cancelled", expect.objectContaining({ id: ids.buyer }), { REQUEST: LIFECYCLE, OTHER: "s1" }, `exchange-cancelled/${offerId}`],
+  ]);
+  expect(await cancelExchange(ids.buyer, offerId)).toBe("This exchange is no longer active.");
+
+  expect(await canAccessThread(ids.buyer, offerId)).toBe(true);
+  expect(await sendMessage(ids.buyer, offerId, "hello?")).toBeTruthy();
+  expect(await threadFor(ids.s1, offerId)).toMatchObject({ status: "cancelled", cancelledByMe: true, cancelReason: "Sold it elsewhere" });
+  expect((await listThreads(ids.buyer)).find((t) => t.offerId === offerId)?.status).toBe("cancelled");
+  expect((await getRequestForViewer(ids.buyer, reqId))?.canReopen).toBe(true);
+  expect((await getRequestForViewer(ids.s1, reqId))?.canReopen).toBe(false);
+
+  expect(await reopenRequest(ids.s1, reqId)).toBeTruthy();
+  emails.mockClear();
+  expect(await reopenRequest(ids.buyer, reqId)).toBeNull();
+  expect(await reqRow(reqId)).toMatchObject({ status: "open", acceptedAt: null });
+  expect(await offerRow(other.id)).toMatchObject({ status: "pending", decidedAt: null });
+  expect((await offerRow(offerId)).status).toBe("cancelled");
+  expect(emails.mock.calls).toEqual([
+    ["offer-reopened", expect.objectContaining({ id: ids.s2 }), { REQUEST: LIFECYCLE }, expect.stringMatching(`^offer-reopened/${other.id}/`)],
+  ]);
+  expect(await reopenRequest(ids.buyer, reqId)).toBeTruthy(); // already open
+
+  expect(await acceptOffer(ids.buyer, other.id)).toBeNull(); // the index ignores the cancelled offer
+  expect((await reqRow(reqId)).status).toBe("accepted");
+}, 60_000);
+
+test("close request: pending offers closed, can't be reopened", async () => {
+  const reqId = await post("buyer", "Close this one");
+  await makeOffer(ids.s1, reqId, { price: "40", details: "Spare one", pickupSuburb: "Perth" });
+  await makeOffer(ids.s2, reqId, { price: "45", details: "Spare one", pickupSuburb: "Perth" });
+  expect(await closeRequest(ids.s1, reqId)).toBeTruthy();
+  emails.mockClear();
+  expect(await closeRequest(ids.buyer, reqId)).toBeNull();
+  expect(await reqRow(reqId)).toMatchObject({ status: "cancelled", closedAt: expect.any(Date) });
+  expect((await db.select().from(offer).where(eq(offer.requestId, reqId))).map((o) => o.status)).toEqual(["closed", "closed"]);
+  expect(kinds()).toEqual(["offer-closed", "offer-closed"]);
+  expect((await getRequestForViewer(ids.buyer, reqId))?.canReopen).toBe(false);
+  expect(await reopenRequest(ids.buyer, reqId)).toBe("This request can't be reopened.");
+  expect(await closeRequest(ids.buyer, reqId)).toBe("This request is no longer open.");
+}, 60_000);

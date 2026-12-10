@@ -129,7 +129,7 @@ export const adminAuditLog = pgTable(
     id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
     adminId: text("admin_id").notNull(),
     targetUserId: text("target_user_id").notNull(),
-    action: text("action").notNull(), // approve | decline | suspend | restore
+    action: text("action").notNull(), // approve | decline | suspend | restore | hide-request | hide-offer | hide-review | dismiss-report | view-exchange
     reason: text("reason"), // required for decline/suspend; shown to the member
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
@@ -150,9 +150,12 @@ export const exchangeRequest = pgTable(
     suburb: text("suburb").notNull(),
     lat: doublePrecision("lat").notNull(),
     lng: doublePrecision("lng").notNull(),
-    status: text("status").notNull().default("open"), // open | accepted
+    status: text("status").notNull().default("open"), // open | accepted | completed | cancelled
     createdAt: timestamp("created_at").defaultNow().notNull(),
     acceptedAt: timestamp("accepted_at"),
+    completedAt: timestamp("completed_at"),
+    closedAt: timestamp("closed_at"), // set when the buyer closed it; such a request can't be reopened
+    hiddenAt: timestamp("hidden_at"), // hidden by an admin
   },
   (t) => [index("exchange_request_status_createdAt_idx").on(t.status, t.createdAt)],
 );
@@ -166,13 +169,21 @@ export const offer = pgTable(
     priceCents: integer("price_cents").notNull(),
     details: text("details").notNull(),
     pickupSuburb: text("pickup_suburb").notNull(),
-    status: text("status").notNull().default("pending"), // pending | accepted | closed
+    // cancelled = the accepted exchange didn't go ahead; closed = lost to another offer or the buyer closed the request
+    status: text("status").notNull().default("pending"), // pending | accepted | completed | cancelled | closed
     createdAt: timestamp("created_at").defaultNow().notNull(),
     decidedAt: timestamp("decided_at"),
+    buyerConfirmedAt: timestamp("buyer_confirmed_at"),
+    sellerConfirmedAt: timestamp("seller_confirmed_at"),
+    completedAt: timestamp("completed_at"),
+    cancelledAt: timestamp("cancelled_at"),
+    cancelledBy: text("cancelled_by"), // user id, no FK
+    cancelReason: text("cancel_reason"),
+    hiddenAt: timestamp("hidden_at"), // hidden by an admin
   },
   (t) => [
-    // race guard: at most one accepted offer per request, enforced by Postgres
-    uniqueIndex("offer_one_accepted").on(t.requestId).where(sql`status = 'accepted'`),
+    // race guard: at most one live (accepted or completed) offer per request; a cancelled one lets the request reopen
+    uniqueIndex("offer_one_accepted").on(t.requestId).where(sql`status in ('accepted','completed')`),
     unique("offer_request_seller_unique").on(t.requestId, t.sellerId),
   ],
 );
@@ -187,4 +198,45 @@ export const message = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("message_offerId_createdAt_idx").on(t.offerId, t.createdAt)],
+);
+
+// A blind 1-5 star review of the other party to a completed offer. revieweeRole keeps buyer and seller ratings apart.
+export const review = pgTable(
+  "review",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    offerId: text("offer_id").notNull().references(() => offer.id, { onDelete: "cascade" }),
+    reviewerId: text("reviewer_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    revieweeId: text("reviewee_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    revieweeRole: text("reviewee_role").notNull(), // buyer | seller
+    stars: integer("stars").notNull(),
+    comment: text("comment"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    hiddenAt: timestamp("hidden_at"),
+  },
+  (t) => [
+    unique("review_offer_reviewer_unique").on(t.offerId, t.reviewerId),
+    index("review_reviewee_role_idx").on(t.revieweeId, t.revieweeRole),
+  ],
+);
+
+// A member's report of a request, offer, review, member or exchange (a dispute). targetId has no FK: targets differ.
+export const report = pgTable(
+  "report",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    reporterId: text("reporter_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(), // request | offer | review | member | exchange
+    targetId: text("target_id").notNull(),
+    targetUserId: text("target_user_id").notNull(), // owner of the content
+    reason: text("reason").notNull(),
+    status: text("status").notNull().default("open"), // open | dismissed | actioned
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at"),
+    resolvedBy: text("resolved_by"),
+  },
+  (t) => [
+    unique("report_reporter_target_unique").on(t.reporterId, t.targetType, t.targetId),
+    index("report_status_createdAt_idx").on(t.status, t.createdAt),
+  ],
 );
