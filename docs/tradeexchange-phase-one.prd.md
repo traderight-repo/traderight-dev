@@ -57,7 +57,7 @@ Plus: an admin dashboard (verification queue, suspensions, request and offer mod
 | # | Milestone | Outcome | Status | Plan |
 |---|---|---|---|---|
 | 1 | Foundation | Electricians can register, upload a licence and be verified by an admin from the dashboard | in-progress | `.claude/plans/tradeexchange-m1-foundation.plan.md` |
-| 2 | Core exchange loop | Verified members can post requests, see local requests, make offers, accept one and message privately | in-progress | `.claude/plans/tradeexchange-m2-exchange-loop.plan.md` |
+| 2 | Core exchange loop | Verified members can post requests, see local requests, make offers, accept one and message privately | complete | `.claude/plans/tradeexchange-m2-exchange-loop.plan.md` |
 | 3 | Trust and measurement | Mutual completion, blind reviews, profiles, admin moderation and the metrics view work end to end | pending | — |
 | 4 | Perth pilot | Real verified electricians in Perth use it; defects fixed and feedback incorporated | pending | — |
 
