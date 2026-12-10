@@ -39,7 +39,10 @@ export function Chat({ offerId, userId, otherName, initial }: { offerId: string;
       import("pusher-js").then(({ default: Pusher }) => {
         if (gone) return;
         client = new Pusher(KEY, { cluster: CLUSTER, channelAuthorization: { endpoint: "/api/pusher/auth", transport: "ajax" } });
-        client.subscribe(`private-thread-${offerId}`).bind("new-message", (m: Msg) => setLive((prev) => [...prev, m]));
+        const channel = client.subscribe(`private-thread-${offerId}`);
+        channel.bind("new-message", (m: Msg) => setLive((prev) => [...prev, m]));
+        // messages sent between the server render and this subscription were never pushed here: re-fetch once
+        channel.bind("pusher:subscription_succeeded", () => router.refresh());
       });
       return () => {
         gone = true;

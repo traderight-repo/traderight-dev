@@ -9,7 +9,9 @@ if (!testDb || testDb === process.env.DATABASE_URL) {
 }
 // shortcut: fixed port, not probed for availability; override with E2E_PORT if it clashes
 const port = Number(process.env.E2E_PORT ?? 3107);
-const baseURL = `http://localhost:${port}`;
+// E2E_BASE_URL runs against a deployed preview (which must use the test DB) instead of a local server
+const remote = process.env.E2E_BASE_URL;
+const baseURL = remote ?? `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -19,7 +21,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: { baseURL },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
+  webServer: remote ? undefined : {
     command: `npm run build && npx next start -p ${port}`,
     url: baseURL,
     timeout: 300_000,
