@@ -4,7 +4,8 @@ import { db } from "@/db";
 import { licenceSubmission, user } from "@/db/schema";
 import { requireLanding } from "@/lib/access";
 import { perthTime } from "@/lib/admin";
-import { SignOut } from "../sign-out";
+import { Button, Card } from "../ui";
+import { AdminShell } from "./shell";
 
 export const instant = false; // per-request session check; no useful static shell
 
@@ -32,17 +33,15 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     : [];
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-12">
-      <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Verification queue</h1>
-        <SignOut />
-      </div>
+    <AdminShell>
+      <h1 className="mb-6 text-[28px] font-extrabold tracking-[-0.5px]">Verification queue</h1>
+      <Card className="overflow-x-auto bg-white">
       {queue.length === 0 ? (
-        <p className="text-zinc-600 dark:text-zinc-400">No licences are waiting for review.</p>
+        <p className="text-muted">No licences are waiting for review.</p>
       ) : (
         <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b">
+          <thead className="font-mono text-[11px] tracking-[1.5px] text-muted uppercase">
+            <tr className="border-b border-line">
               <th className="py-2">Name</th>
               <th>Licence number</th>
               <th>Region</th>
@@ -54,14 +53,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             {queue.map((m) => {
               const late = m.hours >= SLA_HOURS;
               return (
-                <tr key={m.id} className="border-b">
-                  <td className="py-2">
-                    <Link href={`/admin/users/${m.id}`} className="underline">{m.name}</Link>
+                <tr key={m.id} className="border-b border-line last:border-0">
+                  <td className="py-3">
+                    <Link href={`/admin/users/${m.id}`} className="font-semibold underline">{m.name}</Link>
                   </td>
-                  <td>{m.licenceNumber}</td>
+                  <td className="font-mono">{m.licenceNumber}</td>
                   <td>{m.homeRegion}</td>
                   <td>{perthTime(m.submittedAt)}</td>
-                  <td className={late ? "font-semibold text-red-700 dark:text-red-400" : undefined}>
+                  <td className={late ? "font-semibold text-red-700" : undefined}>
                     {m.hours}h{late && " — over 48h"}
                   </td>
                 </tr>
@@ -70,15 +69,17 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           </tbody>
         </table>
       )}
+      </Card>
 
-      <h2 className="mt-12 mb-3 text-lg font-semibold">Find a member</h2>
+      <h2 className="mt-10 mb-3 text-lg font-extrabold">Find a member</h2>
       <form className="flex gap-2">
         <label htmlFor="q" className="sr-only">Name, email or licence number</label>
-        <input id="q" name="q" defaultValue={q} placeholder="Name, email or licence number" className="flex-1 rounded border px-3 py-2" />
-        <button className="rounded bg-black px-4 py-2 font-medium text-white dark:bg-white dark:text-black">Search</button>
+        <input id="q" name="q" defaultValue={q} placeholder="Name, email or licence number" className="field-input flex-1" />
+        <Button>Search</Button>
       </form>
       {q && (
-        <ul className="mt-4 space-y-1 text-sm">
+        <Card className="mt-4 bg-white">
+        <ul className="space-y-1 text-sm">
           {found.length === 0 && <li>No members match.</li>}
           {found.map((m) => (
             <li key={m.id}>
@@ -86,7 +87,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             </li>
           ))}
         </ul>
+        </Card>
       )}
-    </main>
+    </AdminShell>
   );
 }

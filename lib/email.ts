@@ -51,3 +51,26 @@ export async function sendStatusEmail(
     console.error("status email failed", status, user.id, e);
   }
 }
+
+export type ExchangeEmail = "offer-received" | "offer-accepted" | "offer-closed";
+
+/**
+ * Exchange notifications; the template alias is `kind`. Never throws (an email failure must not undo an
+ * accept). Callers pass offer-received {PRICE, REQUEST}, offer-accepted {REQUEST, BUYER}, offer-closed {REQUEST}
+ * and a key unique per event, e.g. `offer-received/${offerId}`.
+ */
+export async function sendExchangeEmail(
+  kind: ExchangeEmail,
+  to: { id: string; email: string; name: string },
+  vars: Record<string, string>,
+  key: string,
+): Promise<void> {
+  const variables: Record<string, string> = { NAME: to.name, ...vars };
+  if ((variables.REQUEST ?? "").length > 80) variables.REQUEST = variables.REQUEST.slice(0, 79) + "…";
+  try {
+    const id = await sendTemplate(to.email, kind, variables, key);
+    console.info("exchange email sent", kind, id);
+  } catch (e) {
+    console.error("exchange email failed", kind, to.id, e);
+  }
+}

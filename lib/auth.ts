@@ -7,6 +7,7 @@ import * as schema from "@/db/schema";
 import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { validateMember } from "@/lib/member";
+import { findSuburb } from "@/lib/suburbs";
 import { sendTemplate } from "@/lib/email";
 
 export const LICENCE_TAKEN = "This licence number is already registered. Contact support if this is your licence.";
@@ -41,6 +42,10 @@ export const auth = betterAuth({
       licenceNumber: { type: "string", required: true, unique: true },
       licenceState: { type: "string", required: true },
       homeRegion: { type: "string", required: true },
+      homeSuburb: { type: "string", required: false },
+      // input: false — derived from homeSuburb server-side, so the map can't be spoofed
+      homeLat: { type: "number", required: false, input: false },
+      homeLng: { type: "number", required: false, input: false },
       trade: { type: "string", required: false, defaultValue: "electrical", input: false },
       // input: false — members can never set their own verification status
       verificationStatus: { type: "string", required: false, defaultValue: "pending", input: false },
@@ -56,7 +61,8 @@ export const auth = betterAuth({
           const taken = await db.select({ id: schema.user.id }).from(schema.user)
             .where(eq(schema.user.licenceNumber, v.data.licenceNumber)).limit(1);
           if (taken.length) throw new APIError("BAD_REQUEST", { code: "LICENCE_TAKEN", message: LICENCE_TAKEN });
-          return { data: { ...u, ...v.data } };
+          const s = findSuburb(v.data.homeSuburb);
+          return { data: { ...u, ...v.data, homeLat: s?.lat ?? null, homeLng: s?.lng ?? null } };
         },
       },
     },

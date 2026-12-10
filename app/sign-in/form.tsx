@@ -3,8 +3,8 @@
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { Button } from "../ui";
 
-const input = "w-full rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 
 export function SignInForm() {
   const router = useRouter();
@@ -32,18 +32,18 @@ export function SignInForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <label htmlFor="email" className="text-sm font-medium">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" className={input} />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="email" className="field-label">Email</label>
+        <input id="email" name="email" type="email" required autoComplete="email" className="field-input" />
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor="password" className="text-sm font-medium">Password</label>
-        <input id="password" name="password" type="password" required autoComplete="current-password" className={input} />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="password" className="field-label">Password</label>
+        <input id="password" name="password" type="password" required autoComplete="current-password" className="field-input" />
       </div>
-      <p role="alert" className="text-sm text-red-600">{error}</p>
-      <button disabled={pending} className="rounded bg-black px-4 py-2 font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+      <p role="alert" className="field-error">{error}</p>
+      <Button variant="amber" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
-      </button>
+      </Button>
     </form>
   );
 }

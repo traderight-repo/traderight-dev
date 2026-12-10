@@ -4,4 +4,11 @@ import { vi } from "vitest";
 vi.mock("@/lib/email", () => ({
   sendTemplate: vi.fn(async () => "test-email-id"),
   sendStatusEmail: vi.fn(async () => {}),
+  sendExchangeEmail: vi.fn(async () => {}),
+}));
+
+// never hit Pusher from tests; channel-name parsing stays real (it guards the auth route)
+vi.mock("@/lib/realtime", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/realtime")>()),
+  notifyThread: vi.fn(async () => {}),
 }));

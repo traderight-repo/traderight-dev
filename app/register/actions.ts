@@ -7,7 +7,7 @@ import { type FieldErrors, validateMember } from "@/lib/member";
 
 export type RegisterState = { errors: FieldErrors; values: Record<string, string> };
 
-const FIELDS = ["name", "email", "password", "phone", "licenceNumber", "homeRegion"] as const;
+const FIELDS = ["name", "email", "password", "phone", "licenceNumber", "homeSuburb"] as const;
 
 export async function register(_prev: RegisterState, formData: FormData): Promise<RegisterState> {
   const input = Object.fromEntries(FIELDS.map((f) => [f, String(formData.get(f) ?? "")]));
@@ -16,6 +16,11 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
   // all field errors at once for the form; the auth hook re-checks as the real guard
   const v = validateMember({ ...input, licenceState: "WA" });
   const errors: FieldErrors = v.ok ? {} : { ...v.errors };
+  // the region comes from the suburb, so a region error means no suburb was picked
+  if (errors.homeRegion) {
+    errors.homeSuburb ??= "Choose your suburb from the list.";
+    delete errors.homeRegion;
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) errors.email = "Enter a valid email address.";
   if (password.length < 8 || password.length > 128) errors.password = "Use 8–128 characters.";
   if (Object.keys(errors).length || !v.ok) return { errors, values };

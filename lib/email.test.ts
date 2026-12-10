@@ -5,7 +5,7 @@ vi.unmock("@/lib/email");
 const send = vi.hoisted(() => vi.fn());
 vi.mock("resend", () => ({ Resend: class { emails = { send }; } }));
 
-const { sendStatusEmail } = await import("@/lib/email");
+const { sendStatusEmail, sendExchangeEmail } = await import("@/lib/email");
 const member = { id: "u1", email: "sparky@traderight.test", name: "Test Sparky" };
 const at = new Date("2026-12-01T00:00:00Z");
 
@@ -45,6 +45,31 @@ test("a failed send is logged, never thrown", async () => {
   send.mockResolvedValue({ data: null, error: { statusCode: 400, message: "domain not verified" } });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   await expect(sendStatusEmail(member, "approved", undefined, at)).resolves.toBeUndefined();
+  expect(log).toHaveBeenCalled();
+  log.mockRestore();
+});
+
+test.each([
+  ["offer-received", { PRICE: "$45.50", REQUEST: "2x RCBO" }],
+  ["offer-accepted", { REQUEST: "2x RCBO", BUYER: "Alex" }],
+  ["offer-closed", { REQUEST: "2x RCBO" }],
+] as const)("%s sends its template with NAME and the key", async (kind, vars) => {
+  await sendExchangeEmail(kind, member, vars, `${kind}/o1`);
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({ to: member.email, template: { id: kind, variables: { NAME: "Test Sparky", ...vars } } }),
+    { idempotencyKey: `${kind}/o1` },
+  );
+});
+
+test("exchange email truncates REQUEST to 80 chars", async () => {
+  await sendExchangeEmail("offer-closed", member, { REQUEST: "x".repeat(200) }, "offer-closed/o1");
+  expect(send.mock.calls[0][0].template.variables.REQUEST).toHaveLength(80);
+});
+
+test("a failed exchange email is logged, never thrown", async () => {
+  send.mockResolvedValue({ data: null, error: { statusCode: 400, message: "bad template" } });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await expect(sendExchangeEmail("offer-accepted", member, { REQUEST: "r", BUYER: "b" }, "k")).resolves.toBeUndefined();
   expect(log).toHaveBeenCalled();
   log.mockRestore();
 });
