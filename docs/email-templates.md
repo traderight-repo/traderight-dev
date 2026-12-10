@@ -19,6 +19,10 @@ to users, and never block sign-up, password reset or an admin decision.
 | `offer-received` | A member makes an offer on your request | New offer on your TradeRight request | `NAME`, `PRICE`, `REQUEST` |
 | `offer-accepted` | The buyer accepts your offer | Your offer was accepted on TradeRight | `NAME`, `REQUEST`, `BUYER` |
 | `offer-closed` | The buyer accepts another offer on a request you offered on | A request you offered on is closed | `NAME`, `REQUEST` |
+| `exchange-confirm-requested` | The other member marks the exchange complete | Please confirm your exchange on TradeRight | `NAME`, `REQUEST`, `OTHER` |
+| `exchange-completed` | Both members confirm the exchange (invites a review within 14 days) | Your exchange is complete on TradeRight | `NAME`, `REQUEST`, `OTHER` |
+| `exchange-cancelled` | The other member marks that the exchange didn't go ahead | An exchange didn't go ahead on TradeRight | `NAME`, `REQUEST`, `OTHER` |
+| `offer-reopened` | The buyer reopens a request you offered on; your offer is open again | Your offer is open again on TradeRight | `NAME`, `REQUEST` |
 
 Notes:
 - `REASON` is only sent when the admin gave one. In `account-suspended`, give `REASON` a fallback value in
@@ -54,3 +58,12 @@ sendExchangeEmail(kind: "offer-received" | "offer-accepted" | "offer-closed", to
   recipient, since each closed offer has its own id). Never throws; an email failure can't undo an accept.
 - Fallbacks set in Resend: `NAME` "there", `PRICE` "a price", `REQUEST` "your request" / "their request" /
   "a request", `BUYER` "The buyer".
+- M3 kinds, created and published the same way (ids: exchange-confirm-requested
+  `f7b3af07-c812-40a5-8a2d-41bad4c08a9a`, exchange-completed `841ceef9-0038-41a8-b360-74d1653323cc`,
+  exchange-cancelled `99001137-91ab-4cb8-8dc8-786efcab2b9a`, offer-reopened `ae03b7d7-e71a-4c8f-9dbe-b34b082f19db`):
+  `exchange-confirm-requested`, `exchange-completed`, `exchange-cancelled` take {`REQUEST`, `OTHER`};
+  `offer-reopened` takes {`REQUEST`}. `OTHER` is the other member's first name. Copy says "Sign in to TradeRight",
+  no URLs, like the others.
+- M3 fallbacks: `NAME` "there"; `REQUEST` "your exchange" (the three exchange-* kinds) / "their request"
+  (offer-reopened); `OTHER` "The other member" (confirm-requested, cancelled, where it starts a sentence) /
+  "the other member" (completed).

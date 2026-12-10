@@ -15,7 +15,9 @@ const time = new Intl.DateTimeFormat("en-AU", {
   timeZone: "Australia/Perth", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
 });
 
-export function Chat({ offerId, userId, otherName, initial }: { offerId: string; userId: string; otherName: string; initial: Msg[] }) {
+export function Chat({ offerId, userId, otherName, initial, readOnly }: {
+  offerId: string; userId: string; otherName: string; initial: Msg[]; readOnly?: string;
+}) {
   const router = useRouter();
   const [live, setLive] = useState<Msg[]>([]); // pushed by Pusher, may repeat what the server already rendered
   const messages = useMemo(() => {
@@ -94,7 +96,9 @@ export function Chat({ offerId, userId, otherName, initial }: { offerId: string;
           );
         })}
       </div>
-      <form onSubmit={send} className="border-t border-line bg-white p-3">
+      {readOnly ? (
+        <p className="border-t border-line bg-white p-4 text-center text-sm text-muted">{readOnly}</p>
+      ) : <form onSubmit={send} className="border-t border-line bg-white p-3">
         <p id="chat-error" className="field-error mb-1 empty:hidden" aria-live="polite">{error}</p>
         <div className="flex gap-2">
           <label htmlFor="chat-draft" className="sr-only">Message {otherName}</label>
@@ -110,7 +114,7 @@ export function Chat({ offerId, userId, otherName, initial }: { offerId: string;
           <button type="submit" disabled={sending || !draft.trim()} aria-label="Send"
             className="w-12 flex-none rounded-card bg-navy text-lg text-white disabled:opacity-50">↑</button>
         </div>
-      </form>
+      </form>}
     </>
   );
 }

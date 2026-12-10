@@ -2,8 +2,9 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/access";
 import { auth } from "@/lib/auth";
-import { acceptOffer, makeOffer } from "@/lib/exchange";
+import { acceptOffer, closeRequest, makeOffer, reopenRequest } from "@/lib/exchange";
 
 type FieldName = "price" | "details" | "pickupSuburb" | "form";
 export type OfferState = { errors: Partial<Record<FieldName, string>>; values: Record<string, string> };
@@ -33,4 +34,20 @@ export async function acceptOfferAction(requestId: string, offerId: string): Pro
   const error = await acceptOffer(session.user.id, offerId);
   if (error) return { error };
   redirect(`/exchange/requests/${requestId}?toast=Offer+accepted`);
+}
+
+export async function closeRequestAction(requestId: string): Promise<{ error?: string }> {
+  const user = await currentUser();
+  if (!user) return { error: EXPIRED };
+  const error = await closeRequest(user.id, requestId);
+  if (error) return { error };
+  redirect(`/exchange/requests/${requestId}?toast=Request+closed`);
+}
+
+export async function reopenRequestAction(requestId: string): Promise<{ error?: string }> {
+  const user = await currentUser();
+  if (!user) return { error: EXPIRED };
+  const error = await reopenRequest(user.id, requestId);
+  if (error) return { error };
+  redirect(`/exchange/requests/${requestId}?toast=Request+reopened`);
 }

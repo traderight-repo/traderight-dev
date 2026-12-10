@@ -40,46 +40,56 @@ async function member(browser: Browser, baseURL: string, who: Who, i: number) {
   return page;
 }
 
-test.describe.configure({ mode: "serial" });
-
-test.afterAll(async () => {
-  // requests, offers and messages cascade from user
-  await db.delete(user).where(inArray(user.email, (Object.keys(people) as Who[]).map(email)));
-});
-
-test("post → two offers → accept → closed offer → chat", async ({ browser, baseURL }) => {
-  test.setTimeout(300_000); // three members, ~20 page loads against the test branch
-  const buyer = await member(browser, baseURL!, "buyer", 0);
-  const alfie = await member(browser, baseURL!, "alfie", 1);
-  const bea = await member(browser, baseURL!, "bea", 2);
-  const need = `Need 20m of 2.5mm TPS ${run}`;
-
-  // buyer posts a request
+/** Buyer posts a request; returns its path. */
+async function post(buyer: Page, need: string) {
   await buyer.goto("/exchange/requests/new");
   await buyer.getByLabel("parts").check({ force: true });
   await buyer.getByLabel("What do you need?").fill(need);
   await buyer.getByRole("button", { name: "Post request" }).click();
   await expect(buyer).toHaveURL(/\/exchange\/requests\/[0-9a-f-]{36}/); // a uuid: [\w-]+ already matches /requests/new
-  const requestUrl = new URL(buyer.url()).pathname;
+  return new URL(buyer.url()).pathname;
+}
 
-  // both sellers find it on Discover and offer
-  for (const [seller, price, details] of [[alfie, "40", `Alfie roll ${run}`], [bea, "35.50", `Bea roll ${run}`]] as const) {
-    await seller.goto("/exchange?r=50");
-    await expect(seller.getByText(need)).toBeVisible();
-    await seller.goto(requestUrl);
-    await seller.getByRole("button", { name: "Make an offer" }).first().click();
-    await seller.getByLabel("Your price (AUD)").fill(price);
-    await seller.getByLabel("What you're offering").fill(details);
-    await seller.getByRole("button", { name: "Send offer" }).click();
-    await expect(seller.getByText("Waiting for the buyer")).toBeVisible();
-  }
+/** Seller finds the request on Discover and offers. */
+async function makeOffer(seller: Page, need: string, requestUrl: string, price: string, details: string) {
+  await seller.goto("/exchange?r=50");
+  await expect(seller.getByText(need)).toBeVisible();
+  await seller.goto(requestUrl);
+  await seller.getByRole("button", { name: "Make an offer" }).first().click();
+  await seller.getByLabel("Your price (AUD)").fill(price);
+  await seller.getByLabel("What you're offering").fill(details);
+  await seller.getByRole("button", { name: "Send offer" }).click();
+  await expect(seller.getByText("Waiting for the buyer")).toBeVisible();
+}
 
-  // buyer accepts Alfie's offer
+/** Buyer (on the request page) accepts the offer whose details match. */
+async function accept(buyer: Page, details: string, sellerName: string) {
   await buyer.reload();
-  const alfieCard = buyer.getByRole("listitem").filter({ hasText: `Alfie roll ${run}` });
-  await alfieCard.getByRole("button", { name: "Accept offer" }).click();
+  await buyer.getByRole("listitem").filter({ hasText: details }).getByRole("button", { name: "Accept offer" }).click();
   await buyer.getByRole("button", { name: "Confirm" }).click();
-  await expect(buyer.getByRole("link", { name: "Message Alfie" })).toBeVisible();
+  await expect(buyer.getByRole("link", { name: `Message ${sellerName}` })).toBeVisible();
+}
+
+test.describe.configure({ mode: "serial" });
+
+let buyer: Page, alfie: Page, bea: Page;
+
+test.afterAll(async () => {
+  // requests, offers, messages and reviews cascade from user
+  await db.delete(user).where(inArray(user.email, (Object.keys(people) as Who[]).map(email)));
+});
+
+test("post → two offers → accept → closed offer → chat → both confirm → blind reviews", async ({ browser, baseURL }) => {
+  test.setTimeout(300_000); // three members, ~30 page loads against the test branch
+  buyer = await member(browser, baseURL!, "buyer", 0);
+  alfie = await member(browser, baseURL!, "alfie", 1);
+  bea = await member(browser, baseURL!, "bea", 2);
+  const need = `Need 20m of 2.5mm TPS ${run}`;
+
+  const requestUrl = await post(buyer, need);
+  await makeOffer(alfie, need, requestUrl, "40", `Alfie roll ${run}`);
+  await makeOffer(bea, need, requestUrl, "35.50", `Bea roll ${run}`);
+  await accept(buyer, `Alfie roll ${run}`, "Alfie");
 
   // Bea's offer is closed; Alfie's is accepted
   await bea.reload();
@@ -103,4 +113,66 @@ test("post → two offers → accept → closed offer → chat", async ({ browse
   // the closed seller can't open the thread
   await bea.goto(threadUrl);
   await expect(bea.getByText(/could not be found/i)).toBeVisible();
+
+  // both confirm the handover; it completes only after the second
+  await buyer.getByRole("button", { name: "Confirm completed" }).click();
+  await expect(buyer.getByText("You confirmed. Waiting for Alfie to confirm.")).toBeVisible();
+  await alfie.reload();
+  await expect(alfie.getByText("Bryn confirmed. Waiting for you.")).toBeVisible();
+  await alfie.getByRole("button", { name: "Confirm completed" }).click();
+  await expect(alfie.getByText(/✓ Completed/)).toBeVisible();
+  await buyer.reload();
+  await expect(buyer.getByText(/✓ Completed/)).toBeVisible();
+
+  // blind reviews: the buyer's stays hidden from Alfie until Alfie reviews too
+  await buyer.getByRole("radio", { name: "5 stars" }).check({ force: true }); // sr-only input inside a star label
+  await buyer.getByRole("button", { name: "Submit review" }).click();
+  await expect(buyer.getByText("Hidden until Alfie reviews")).toBeVisible();
+  await alfie.reload();
+  await expect(alfie.getByRole("button", { name: "Submit review" })).toBeVisible();
+  await expect(alfie.getByText("Bryn's review of you")).toHaveCount(0);
+  await alfie.getByRole("radio", { name: "4 stars" }).check({ force: true });
+  await alfie.getByRole("button", { name: "Submit review" }).click();
+  await expect(alfie.getByText("Bryn's review of you")).toBeVisible();
+  await buyer.reload();
+  await expect(buyer.getByText("Alfie's review of you")).toBeVisible();
+
+  // Alfie's public profile counts the buyer's review as a seller rating only
+  await buyer.getByRole("link", { name: "Alfie", exact: true }).click();
+  const stats = buyer.getByRole("region", { name: "Member stats" });
+  const asSeller = stats.locator("div").filter({ hasText: "As seller" });
+  await expect(asSeller.locator("dd")).toHaveText("★ 5.0");
+  await expect(asSeller.locator("dt")).toContainText("1 review");
+  await expect(stats.locator("div").filter({ hasText: "As buyer" }).locator("dd")).toHaveText("—");
+});
+
+test("didn't go ahead → buyer reopens → earlier offer pending again → accept it", async () => {
+  test.setTimeout(240_000);
+  const need = `Need a 32A RCBO ${run}`;
+  const requestUrl = await post(buyer, need);
+  await makeOffer(alfie, need, requestUrl, "60", `Alfie RCBO ${run}`);
+  await makeOffer(bea, need, requestUrl, "55", `Bea RCBO ${run}`);
+  await accept(buyer, `Alfie RCBO ${run}`, "Alfie");
+  await bea.reload();
+  await expect(bea.getByText("Closed — the buyer chose another offer")).toBeVisible();
+
+  // Alfie says it didn't go ahead
+  await alfie.reload();
+  await alfie.getByRole("link", { name: "Message Bryn" }).click();
+  await alfie.getByRole("button", { name: "Didn't go ahead" }).click();
+  await alfie.getByLabel(/Reason/).fill(`Sold out ${run}`);
+  await alfie.getByRole("button", { name: "Confirm it didn't go ahead" }).click();
+  await expect(alfie.getByText("This exchange didn't go ahead. The chat is read-only.")).toBeVisible();
+
+  // the buyer reopens; Bea's closed offer is pending again, Alfie's stays cancelled
+  await buyer.reload();
+  await buyer.getByRole("button", { name: "Reopen request" }).click();
+  await expect(buyer.getByText("Request reopened")).toBeVisible();
+  await expect(buyer.getByRole("listitem").filter({ hasText: `Alfie RCBO ${run}` })).toContainText("Didn't go ahead");
+  await bea.reload();
+  await expect(bea.getByText("Waiting for the buyer")).toBeVisible();
+
+  await accept(buyer, `Bea RCBO ${run}`, "Bea");
+  await bea.reload();
+  await expect(bea.getByText("Your offer: $55 · Accepted")).toBeVisible();
 });
