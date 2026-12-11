@@ -3,6 +3,7 @@
 Six weeks from launch day, then the go/no-go review (plan: `docs/tradeexchange-m4-perth-pilot.plan.md`).
 
 ## Before launch (all must be ticked)
+- [ ] Test launch passed on the Vercel URL: `docs/test-launch-checklist.md`
 - [ ] Migration 0005 applied to production (`npm run db:migrate`), Neon point-in-time restore on
 - [ ] Vercel env: `CRON_SECRET` (random, 32+ chars), `NEXT_PUBLIC_SENTRY_DSN`; existing Resend, Pusher, Blob and better-auth vars
 - [ ] Resend: sending domain verified (SPF, DKIM, DMARC); templates `pilot-invite`, `licence-expiring`, `licence-expired` published (see `email-templates.md`); send each template to yourself once
