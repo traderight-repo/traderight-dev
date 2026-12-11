@@ -1,1 +1,5 @@
-{ "framework": "nextjs", "regions": ["syd1"] }
+{
+  "framework": "nextjs",
+  "regions": ["syd1"],
+  "crons": [{ "path": "/api/cron/licence-expiry", "schedule": "7 22 * * *" }]
+}

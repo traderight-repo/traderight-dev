@@ -6,6 +6,7 @@ import { licenceSubmission, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { imageType } from "@/lib/storage";
 import { submitLicence } from "@/lib/verification";
+import { testInvite } from "@/lib/test-invite";
 
 const run = Date.now();
 const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], "licence.jpg");
@@ -29,7 +30,7 @@ test("sniffs JPEG, PNG and HEIC; rejects anything else", () => {
 
 test("upload is private and re-upload leaves exactly one object", async () => {
   const res = await auth.api.signUpEmail({
-    body: {
+    body: { ...(await testInvite()),
       email: `test+${run}-lic@traderight.test`, password: "correct-horse-battery", name: "Test Sparky",
       phone: "0400000000", licenceNumber: `EW${String(run).slice(-7)}`, licenceState: "WA", homeRegion: "Peel",
     },

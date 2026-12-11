@@ -1,6 +1,6 @@
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { exchangeRequest, licenceSubmission as s, user } from "@/db/schema";
+import { exchangeRequest, invite, licenceSubmission as s, user } from "@/db/schema";
 
 export const SLA_HOURS = 48;
 
@@ -36,7 +36,7 @@ const num = (v: unknown) => (v == null ? null : Number(v));
  */
 export async function pilotMetricsBetween(from: Date, to: Date) {
   const inRange = (col: typeof exchangeRequest.createdAt | typeof user.createdAt) => and(gte(col, from), lt(col, to));
-  const [requests, exchanges, members, reports] = await Promise.all([
+  const [requests, exchanges, members, reports, invites] = await Promise.all([
     db.execute(sql`
       with r as (
         select ${exchangeRequest.createdAt} as created_at, (
@@ -79,8 +79,21 @@ export async function pilotMetricsBetween(from: Date, to: Date) {
     db.execute(sql`
       select (select count(*) from ${user} where ${user.verificationStatus} = 'verified' and ${real(user.email)}) as verified,
         (select count(*) from "report" p join "user" u on u.id = p.reporter_id where p.status = 'open' and ${real(sql`u.email`)}) as open_reports`),
+    // the pilot funnel: of the invites made in the range, how far did each person get (as it stands now)
+    db.execute(sql`
+      with i as (
+        select u.id as uid from ${invite} left join "user" u on u.invite_code = ${invite.code}
+        where ${invite.createdAt} >= ${from} and ${invite.createdAt} < ${to} and (u.id is null or ${real(sql`u.email`)})
+      )
+      select count(*) as invited, count(uid) as registered,
+        count(*) filter (where exists (select 1 from "licence_submission" l where l.user_id = uid and l.outcome = 'approved')) as verified,
+        count(*) filter (where exists (select 1 from "exchange_request" r where r.buyer_id = uid)
+          or exists (select 1 from "offer" o where o.seller_id = uid)) as active,
+        count(*) filter (where exists (select 1 from "offer" o join "exchange_request" r on r.id = o.request_id
+          where o.status = 'completed' and (o.seller_id = uid or r.buyer_id = uid))) as completed
+      from i`),
   ]);
-  const [rq, ex, mb, rp] = [requests.rows[0], exchanges.rows[0], members.rows[0], reports.rows[0]];
+  const [rq, ex, mb, rp, iv] = [requests.rows[0], exchanges.rows[0], members.rows[0], reports.rows[0], invites.rows[0]];
   const posted = Number(rq.posted), accepted = Number(ex.accepted), completed = Number(ex.completed);
   const pct = (n: number, d: number) => (d ? Math.round((1000 * n) / d) / 10 : null);
   return {
@@ -98,6 +111,10 @@ export async function pilotMetricsBetween(from: Date, to: Date) {
     verifiedOver48h: Number(mb.over_sla),
     repeatMembers: Number(ex.repeat_members),
     openReports: Number(rp.open_reports),
+    funnel: {
+      invited: Number(iv.invited), registered: Number(iv.registered), verified: Number(iv.verified),
+      active: Number(iv.active), completed: Number(iv.completed),
+    },
   };
 }
 

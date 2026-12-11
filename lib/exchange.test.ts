@@ -5,6 +5,7 @@ import { exchangeRequest, offer, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { sendExchangeEmail } from "@/lib/email";
 import { putRequestPhoto } from "@/lib/storage";
+import { testInvite } from "@/lib/test-invite";
 import {
   acceptOffer, canAccessThread, cancelExchange, closeRequest, confirmCompletion, createRequest, getRequestForViewer, listFeed,
   listThreads, makeOffer, myRequests, parsePrice, reopenRequest, sendMessage, setHomeSuburb, threadFor,
@@ -19,7 +20,7 @@ const emails = vi.mocked(sendExchangeEmail);
 
 async function member(key: string, homeSuburb: string | undefined, status = "verified") {
   const res = await auth.api.signUpEmail({
-    body: {
+    body: { ...(await testInvite()),
       email: `test+${run}-ex-${key}@traderight.test`, password: "correct-horse-battery", name: `${key} Sparky`,
       phone: "0400000000", licenceNumber: `EX${String(run).slice(-5)}${Object.keys(ids).length}`, licenceState: "WA",
       homeRegion: "Perth Central", ...(homeSuburb && { homeSuburb }),

@@ -7,7 +7,7 @@ import { requireLanding } from "@/lib/access";
 import { perthTime } from "@/lib/admin";
 import { Card } from "../../../ui";
 import { AdminShell } from "../../shell";
-import { ReviewForm } from "./form";
+import { ExpiryForm, ReviewForm } from "./form";
 
 export const instant = false; // per-request session check; no useful static shell
 
@@ -26,7 +26,8 @@ export default async function MemberPage({ params }: PageProps<"/admin/users/[id
 
   const fields: [string, string | null][] = [
     ["Email", member.email], ["Phone", member.phone], ["Licence number", member.licenceNumber],
-    ["Licence state", member.licenceState], ["Home region", member.homeRegion], ["Status", member.verificationStatus],
+    ["Licence state", member.licenceState], ["Licence expires", member.licenceExpiresAt ?? "Not recorded"],
+    ["Home region", member.homeRegion], ["Status", member.verificationStatus],
     ["Submitted (Perth)", open ? perthTime(open.submittedAt) : "No open submission"],
   ];
 
@@ -50,12 +51,17 @@ export default async function MemberPage({ params }: PageProps<"/admin/users/[id
       <Card className="bg-white">
         <ReviewForm userId={id} status={member.verificationStatus} hasOpen={!!open} />
       </Card>
+      {member.verificationStatus === "verified" && (
+        <Card className="mt-6 bg-white">
+          <ExpiryForm userId={id} current={member.licenceExpiresAt} />
+        </Card>
+      )}
       {history.length > 0 && (
         <>
           <h2 className="mt-8 mb-2 text-lg font-extrabold">History</h2>
           <ul className="space-y-1 text-sm">
             {history.map((h) => (
-              <li key={h.id}>{perthTime(h.createdAt)} · {h.action}{h.reason && ` — ${h.reason}`}</li>
+              <li key={h.id}>{perthTime(h.createdAt)} · {h.action}{h.adminId === "system" && " (automatic)"}{h.reason && ` — ${h.reason}`}</li>
             ))}
           </ul>
         </>

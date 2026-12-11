@@ -19,12 +19,18 @@ const FROM: Record<AdminAction, string[]> = {
  * Applies one admin decision to a member and writes its audit row. Returns an error message, or null on success.
  * Re-checks the caller is an admin itself, so every entry point is safe.
  */
-export async function reviewMember(adminId: string, targetUserId: string, action: AdminAction, reason = ""): Promise<string | null> {
+export async function reviewMember(
+  adminId: string, targetUserId: string, action: AdminAction, reason = "", licenceExpiresAt = "",
+): Promise<string | null> {
   const [caller] = await db.select({ role: user.role }).from(user).where(eq(user.id, adminId));
   if (caller?.role !== "admin") return "Only admins can do that.";
   if (!ADMIN_ACTIONS.includes(action)) return "Unknown action.";
   reason = reason.trim();
   if ((action === "decline" || action === "suspend") && !reason) return "Give a reason. The member will see it.";
+  if (action === "approve") {
+    const bad = expiryError(licenceExpiresAt);
+    if (bad) return bad;
+  }
 
   const [target] = await db.select({ id: user.id, email: user.email, name: user.name, status: user.verificationStatus }).from(user).where(eq(user.id, targetUserId));
   if (!target) return "Member not found.";
@@ -50,7 +56,9 @@ export async function reviewMember(adminId: string, targetUserId: string, action
     }
     const outcome = action === "approve" ? "approved" : "declined";
     await db.batch([
-      setStatus(action === "approve" ? "verified" : "declined"),
+      action === "approve"
+        ? db.update(user).set({ verificationStatus: "verified", licenceExpiresAt, licenceExpiryWarnedAt: null }).where(eq(user.id, targetUserId))
+        : setStatus("declined"),
       db.update(licenceSubmission).set({ outcome, reviewedAt: now }).where(eq(licenceSubmission.id, open.id)),
       audit,
     ]);
@@ -65,11 +73,40 @@ export async function reviewMember(adminId: string, targetUserId: string, action
     return null;
   }
 
-  // restore: back to verified only if a licence was ever approved, so suspending never skips verification
+  // restore: back to verified only if a licence was ever approved and hasn't since expired, so suspending never skips verification
   const [approved] = await db.select({ id: licenceSubmission.id }).from(licenceSubmission)
     .where(and(eq(licenceSubmission.userId, targetUserId), eq(licenceSubmission.outcome, "approved")));
-  await db.batch([setStatus(approved ? "verified" : "pending"), audit]);
+  const [{ expiresAt }] = await db.select({ expiresAt: user.licenceExpiresAt }).from(user).where(eq(user.id, targetUserId));
+  const lapsed = expiresAt != null && expiresAt < perthToday();
+  await db.batch([setStatus(approved && !lapsed ? "verified" : "pending"), audit]);
   await sendStatusEmail(target, "restored", undefined, now);
+  return null;
+}
+
+/** Today's date in Perth as YYYY-MM-DD, the form licence expiry dates are stored in. */
+export const perthToday = (at = new Date()) => at.toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
+
+/** Why `date` can't be a licence expiry date, or null. Expiry must be a real date after today (Perth). */
+export function expiryError(date: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+    return "Enter the licence expiry date shown on the photo.";
+  }
+  if (date <= perthToday()) return "That licence has expired. Decline it and ask for the current licence.";
+  return null;
+}
+
+/** Admin records the expiry date for a verified member (backfill for members approved before expiry was kept). */
+export async function setLicenceExpiry(adminId: string, targetUserId: string, date: string): Promise<string | null> {
+  const [caller] = await db.select({ role: user.role }).from(user).where(eq(user.id, adminId));
+  if (caller?.role !== "admin") return "Only admins can do that.";
+  const bad = expiryError(date);
+  if (bad) return bad;
+  const [target] = await db.select({ status: user.verificationStatus }).from(user).where(eq(user.id, targetUserId));
+  if (target?.status !== "verified") return "Only verified members have a licence expiry to set.";
+  await db.batch([
+    db.update(user).set({ licenceExpiresAt: date, licenceExpiryWarnedAt: null }).where(eq(user.id, targetUserId)),
+    db.insert(adminAuditLog).values({ adminId, targetUserId, action: "set-expiry", reason: date }),
+  ]);
   return null;
 }
 
@@ -77,7 +114,7 @@ export const perthTime = (d: Date) =>
   d.toLocaleString("en-AU", { timeZone: "Australia/Perth", dateStyle: "medium", timeStyle: "short" });
 
 /** The reason given with the member's most recent decline or suspension, shown to them. */
-export async function latestReason(targetUserId: string, action: "decline" | "suspend") {
+export async function latestReason(targetUserId: string, action: "decline" | "suspend" | "expire") {
   const [row] = await db.select({ reason: adminAuditLog.reason }).from(adminAuditLog)
     .where(and(eq(adminAuditLog.targetUserId, targetUserId), eq(adminAuditLog.action, action)))
     .orderBy(desc(adminAuditLog.createdAt)).limit(1);

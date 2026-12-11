@@ -2,9 +2,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { eq, inArray } from "drizzle-orm";
-import { user } from "../db/schema";
+import { invite, user } from "../db/schema";
+import { TERMS_VERSION } from "../lib/terms";
 
 const db = drizzle(neon(process.env.TEST_DATABASE_URL!));
+
+/** Every sign-up needs a fresh invite code and the current terms version. */
+async function inviteFields() {
+  const inviteCode = `E2E${crypto.randomUUID().slice(0, 8).toUpperCase()}`; // any unique string works as a code
+  await db.insert(invite).values({ code: inviteCode, createdBy: "test", note: "test", expiresAt: new Date(Date.now() + 86_400_000) });
+  return { inviteCode, termsVersion: TERMS_VERSION };
+}
 const run = Date.now();
 const password = "correct-horse-battery";
 const paths = ["/", "/licence", "/exchange", "/suspended", "/admin"];
@@ -42,7 +50,7 @@ for (const m of members) {
     await throttle(page);
     const res = await page.request.post("/api/auth/sign-up/email", {
       headers: { origin: baseURL! },
-      data: {
+      data: { ...(await inviteFields()),
         email: m.email, password, name: `E2E ${m.key}`, phone: "0400000000",
         licenceNumber: m.licence, licenceState: "WA", homeRegion: "Peel",
       },

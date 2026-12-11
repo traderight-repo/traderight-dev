@@ -4,10 +4,13 @@ import { auth, LICENCE_TAKEN } from "@/lib/auth";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { sendTemplate } from "@/lib/email";
+import { testInvite } from "@/lib/test-invite";
 
 const run = Date.now();
-const body = (n: string) => ({
-  email: `test+${run}-${n}@traderight.test`,
+const email = (n: string) => `test+${run}-${n}@traderight.test`;
+const body = async (n: string) => ({
+  ...(await testInvite()),
+  email: email(n),
   password: "correct-horse-battery",
   name: "Test Sparky",
   phone: "0400000000",
@@ -16,30 +19,30 @@ const body = (n: string) => ({
   homeRegion: "Perth North",
 });
 const find = async (n: string) =>
-  (await db.select().from(user).where(eq(user.email, body(n).email)))[0];
+  (await db.select().from(user).where(eq(user.email, email(n))))[0];
 
 afterAll(() => db.delete(user).where(like(user.email, `test+${run}-%`)));
 
 test("sign-up creates a pending member", async () => {
-  await auth.api.signUpEmail({ body: body("1") });
+  await auth.api.signUpEmail({ body: await body("1") });
   const row = await find("1");
   expect(row.verificationStatus).toBe("pending");
   expect(row.role).toBe("member");
 });
 
 test("sign-up sends the verify-email template with a link", async () => {
-  await auth.api.signUpEmail({ body: body("7") });
+  await auth.api.signUpEmail({ body: await body("7") });
   expect(sendTemplate).toHaveBeenCalledWith(
-    body("7").email, "verify-email",
+    email("7"), "verify-email",
     expect.objectContaining({ NAME: "Test Sparky", VERIFY_URL: expect.stringContaining("/verify-email?token=") }),
     expect.stringMatching(/^verify\//),
   );
 });
 
 test("password reset request sends the reset-password template with the token link", async () => {
-  await auth.api.signUpEmail({ body: body("8") });
-  await auth.api.requestPasswordReset({ body: { email: body("8").email, redirectTo: "/reset-password" } });
-  const call = vi.mocked(sendTemplate).mock.calls.find((c) => c[1] === "reset-password" && c[0] === body("8").email);
+  await auth.api.signUpEmail({ body: await body("8") });
+  await auth.api.requestPasswordReset({ body: { email: email("8"), redirectTo: "/reset-password" } });
+  const call = vi.mocked(sendTemplate).mock.calls.find((c) => c[1] === "reset-password" && c[0] === email("8"));
   const token = call![3].replace(/^reset\//, "");
   expect(call![2]).toEqual({ NAME: "Test Sparky", RESET_URL: expect.stringContaining(`/reset-password/${token}?callbackURL=`) });
 });
@@ -53,7 +56,7 @@ test("password reset for an unknown email sends nothing and does not error", asy
 test("sign-up cannot self-set verification status", async () => {
   const rejected = await auth.api
     // @ts-expect-error input:false field — simulating a forged request
-    .signUpEmail({ body: { ...body("2"), verificationStatus: "verified" } })
+    .signUpEmail({ body: { ...(await body("2")), verificationStatus: "verified" } })
     .then(() => false, () => true);
   const row = await find("2");
   expect(rejected || row?.verificationStatus === "pending").toBe(true);
@@ -61,12 +64,12 @@ test("sign-up cannot self-set verification status", async () => {
 
 test("duplicate licence number is rejected with a clear error", async () => {
   // body("1") was registered above; same licence, different email, spaced/lowercase input
-  const dupe = { ...body("3"), licenceNumber: body("1").licenceNumber.toLowerCase().replace("ew", "ew ") };
+  const dupe = { ...(await body("3")), licenceNumber: (await body("1")).licenceNumber.toLowerCase().replace("ew", "ew ") };
   await expect(auth.api.signUpEmail({ body: dupe })).rejects.toThrow(LICENCE_TAKEN);
   expect(await find("3")).toBeUndefined();
 });
 
 test("direct API sign-up still enforces member rules", async () => {
-  await expect(auth.api.signUpEmail({ body: { ...body("4"), licenceState: "NSW" } })).rejects.toThrow(/WA/);
+  await expect(auth.api.signUpEmail({ body: { ...(await body("4")), licenceState: "NSW" } })).rejects.toThrow(/WA/);
   expect(await find("4")).toBeUndefined();
 });

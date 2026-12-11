@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { latestReason, reviewMember } from "@/lib/admin";
 import { submitLicence } from "@/lib/verification";
 import { sendStatusEmail } from "@/lib/email";
+import { testInvite } from "@/lib/test-invite";
 
 const run = Date.now();
 const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], "licence.jpg");
@@ -17,7 +18,7 @@ let adminId = "", memberId = "", otherId = "";
 
 async function signUp(tag: string, prefix: string) {
   const res = await auth.api.signUpEmail({
-    body: {
+    body: { ...(await testInvite()),
       email: `test+${run}-${tag}@traderight.test`, password: "correct-horse-battery", name: `Test ${tag}`,
       phone: "0400000000", licenceNumber: `${prefix}${String(run).slice(-7)}`, licenceState: "WA", homeRegion: "Peel",
     },
@@ -82,14 +83,14 @@ test("re-upload after decline opens a new submission and deletes the declined ph
 });
 
 test("approve purges the photo, verifies the member and writes one audit row", async () => {
-  expect(await reviewMember(adminId, memberId, "approve")).toBeNull();
+  expect(await reviewMember(adminId, memberId, "approve", "", "2099-06-30")).toBeNull();
   const open = (await subs())[1];
   expect(open).toMatchObject({ outcome: "approved", storageKey: null });
   expect(open.purgedAt).toBeInstanceOf(Date);
   await expect(head(keys[1])).rejects.toThrow();
   expect(await status()).toBe("verified");
   expect((await audits()).map((a) => a.action).sort()).toEqual(["approve", "decline"]);
-  expect(await reviewMember(adminId, memberId, "approve")).toMatch(/Can't approve/);
+  expect(await reviewMember(adminId, memberId, "approve", "", "2099-06-30")).toMatch(/Can't approve/);
 });
 
 test("suspend needs a reason; restore returns a previously verified member to verified", async () => {

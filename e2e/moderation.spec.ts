@@ -2,10 +2,18 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { eq, inArray } from "drizzle-orm";
-import { user } from "../db/schema";
+import { invite, user } from "../db/schema";
+import { TERMS_VERSION } from "../lib/terms";
 import { findSuburb } from "../lib/suburbs";
 
 const db = drizzle(neon(process.env.TEST_DATABASE_URL!));
+
+/** Every sign-up needs a fresh invite code and the current terms version. */
+async function inviteFields() {
+  const inviteCode = `E2E${crypto.randomUUID().slice(0, 8).toUpperCase()}`; // any unique string works as a code
+  await db.insert(invite).values({ code: inviteCode, createdBy: "test", note: "test", expiresAt: new Date(Date.now() + 86_400_000) });
+  return { inviteCode, termsVersion: TERMS_VERSION };
+}
 const run = Date.now();
 const password = "correct-horse-battery";
 const people = {
@@ -32,7 +40,7 @@ async function member(browser: Browser, baseURL: string, who: Who, i: number) {
   await throttle(page);
   const res = await page.request.post("/api/auth/sign-up/email", {
     headers: { origin: baseURL },
-    data: {
+    data: { ...(await inviteFields()),
       email: email(who), password, name: people[who].name, phone: "0400000000",
       licenceNumber: `MD${String(run).slice(-6)}${i}`, licenceState: "WA",
       homeSuburb: people[who].suburb, homeRegion: findSuburb(people[who].suburb)!.region,
