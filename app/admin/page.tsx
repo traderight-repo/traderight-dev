@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, isNull, notLike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { licenceSubmission, user } from "@/db/schema";
 import { requireLanding } from "@/lib/access";
@@ -25,6 +25,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     .innerJoin(user, eq(user.id, licenceSubmission.userId))
     .where(and(isNull(licenceSubmission.outcome), eq(user.verificationStatus, "pending")))
     .orderBy(asc(licenceSubmission.submittedAt));
+  const [{ noExpiry }] = await db.select({ noExpiry: sql`count(*)`.mapWith(Number) }).from(user)
+    .where(and(eq(user.verificationStatus, "verified"), isNull(user.licenceExpiresAt), notLike(user.email, "%@traderight.test")));
   // lookup reaches members outside the queue (e.g. verified ones to suspend, suspended ones to restore)
   const found = q
     ? await db.select({ id: user.id, name: user.name, email: user.email, status: user.verificationStatus }).from(user)
@@ -35,6 +37,12 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <AdminShell>
       <h1 className="mb-6 text-[28px] font-extrabold tracking-[-0.5px]">Verification queue</h1>
+      {noExpiry > 0 && (
+        <p role="status" className="mb-4 rounded-card border border-amber bg-amber/15 p-3 text-sm">
+          {noExpiry} verified member{noExpiry === 1 ? " has" : "s have"} no licence expiry recorded, so expiry can&apos;t be checked for them.
+          Find each member below and set it on their page.
+        </p>
+      )}
       <Card className="overflow-x-auto bg-white">
       {queue.length === 0 ? (
         <p className="text-muted">No licences are waiting for review.</p>

@@ -15,6 +15,8 @@ export default async function LicencePage() {
   const [open] = await db.select({ submittedAt: licenceSubmission.submittedAt }).from(licenceSubmission)
     .where(and(eq(licenceSubmission.userId, user.id), isNull(licenceSubmission.outcome)));
   const declineReason = user.verificationStatus === "declined" ? await latestReason(user.id, "decline") : undefined;
+  // a member moved back to pending by the expiry job; "Licence expired on …"
+  const expiredNote = user.verificationStatus === "pending" && !open ? await latestReason(user.id, "expire") : null;
 
   return (
     <NavyShell>
@@ -28,6 +30,11 @@ export default async function LicencePage() {
       {declineReason !== undefined && (
         <p role="alert" className="mb-6 rounded-card border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-200">
           We couldn&apos;t verify your last photo{declineReason ? `: ${declineReason}` : "."} Please upload a clearer photo of your current licence.
+        </p>
+      )}
+      {expiredNote && (
+        <p role="alert" className="mb-6 rounded-card border border-amber/50 bg-amber/10 p-3 text-sm">
+          {expiredNote}. Upload a photo of your renewed licence and we&apos;ll verify you again within 48 hours.
         </p>
       )}
       {open && (

@@ -2,6 +2,7 @@ import { type ComponentProps, type ReactNode, Suspense } from "react";
 import Link from "next/link";
 import { SignOut } from "../sign-out";
 import { TabBar, TabLinks } from "./tabs";
+import { FeedbackLink } from "./feedback-link";
 
 export { Toast } from "./toast";
 
@@ -63,6 +64,8 @@ export function VerifiedBadge() {
   return <span className="rounded-md bg-ok px-2 py-0.5 text-[11px] font-extrabold text-white">✓ VERIFIED</span>;
 }
 
+const footerLink = "font-semibold underline-offset-4 hover:underline";
+
 /** Signed-in member app frame: navy top bar + Discover/Map/Post/Messages/Profile tabs (bottom bar on mobile). */
 export function AppChrome({ suburb, children }: { suburb?: string; children: ReactNode }) {
   return (
@@ -90,7 +93,17 @@ export function AppChrome({ suburb, children }: { suburb?: string; children: Rea
           <TabBar />
         </Suspense>
       </header>
-      <main className="mx-auto w-full max-w-[1180px] flex-1 animate-fade-in px-5 pt-6 pb-24 md:pb-10">{children}</main>
+      <main className="mx-auto w-full max-w-[1180px] flex-1 animate-fade-in px-5 pt-6 pb-24 md:pb-10">
+        {children}
+        <footer className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm text-muted">
+          {/* usePathname suspends on routes with unknown dynamic params, as with the tab bar */}
+          <Suspense fallback={<Link href="/exchange/feedback" className={footerLink}>Send feedback</Link>}>
+            <FeedbackLink className={footerLink} />
+          </Suspense>
+          <Link href="/terms" className={footerLink}>Terms</Link>
+          <Link href="/privacy" className={footerLink}>Privacy</Link>
+        </footer>
+      </main>
     </>
   );
 }

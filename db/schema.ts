@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index, doublePrecision, integer, uniqueIndex, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, index, doublePrecision, integer, uniqueIndex, unique, date } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -26,6 +26,13 @@ export const user = pgTable("user", {
   homeLng: doublePrecision("home_lng"),
   trade: text("trade").default("electrical"),
   verificationStatus: text("verification_status").notNull().default("pending"),
+  // unique: an invite code signs up one member; null for members and admins from before invites
+  inviteCode: text("invite_code").unique(),
+  termsVersion: text("terms_version"),
+  termsAcceptedAt: timestamp("terms_accepted_at"),
+  // set by the admin on approval (read from the licence photo before it is purged); YYYY-MM-DD, Perth date
+  licenceExpiresAt: date("licence_expires_at", { mode: "string" }),
+  licenceExpiryWarnedAt: timestamp("licence_expiry_warned_at"),
 });
 
 export const session = pgTable(
@@ -239,4 +246,42 @@ export const report = pgTable(
     unique("report_reporter_target_unique").on(t.reporterId, t.targetType, t.targetId),
     index("report_status_createdAt_idx").on(t.status, t.createdAt),
   ],
+);
+
+// Pilot access: registration needs an unused, unrevoked, unexpired invite. "Used" = a user row has this code.
+export const invite = pgTable("invite", {
+  code: text("code").primaryKey(),
+  email: text("email"), // set when issued from the waitlist
+  note: text("note"),
+  createdBy: text("created_by").notNull(), // admin id, no FK
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  revokedAt: timestamp("revoked_at"),
+});
+
+// People asking to join before they have an invite. No account until invited.
+export const waitlist = pgTable("waitlist", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone").notNull(),
+  suburb: text("suburb").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  inviteCode: text("invite_code").references(() => invite.code),
+});
+
+// Pilot feedback from members about the app itself (not content: that's `report`).
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    doneAt: timestamp("done_at"),
+    doneBy: text("done_by"),
+    adminNote: text("admin_note"),
+  },
+  (t) => [index("feedback_doneAt_createdAt_idx").on(t.doneAt, t.createdAt), index("feedback_userId_createdAt_idx").on(t.userId, t.createdAt)],
 );

@@ -56,6 +56,20 @@ export default async function MetricsPage({ searchParams }: PageProps<"/admin/me
           </Card>
         ))}
       </div>
+      <h2 className="mt-10 mb-1 text-lg font-extrabold">Invite funnel</h2>
+      <p className="mb-4 text-xs text-muted">Invites made in the range, and how far each person has got so far.</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {([
+          ["Invited", m.funnel.invited], ["Registered", m.funnel.registered], ["Verified", m.funnel.verified],
+          ["Posted or offered", m.funnel.active], ["Completed an exchange", m.funnel.completed],
+        ] as const).map(([label, n]) => (
+          <Card key={label} className="bg-white">
+            <div className="font-mono text-[11px] tracking-[1.5px] text-muted uppercase">{label}</div>
+            <div className="mt-1 text-[28px] font-extrabold">{n}</div>
+            {label !== "Invited" && m.funnel.invited > 0 && <div className="text-xs text-muted">{Math.round((100 * n) / m.funnel.invited)}% of invited</div>}
+          </Card>
+        ))}
+      </div>
     </AdminShell>
   );
 }

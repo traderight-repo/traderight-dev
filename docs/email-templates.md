@@ -23,6 +23,14 @@ to users, and never block sign-up, password reset or an admin decision.
 | `exchange-completed` | Both members confirm the exchange (invites a review within 14 days) | Your exchange is complete on TradeRight | `NAME`, `REQUEST`, `OTHER` |
 | `exchange-cancelled` | The other member marks that the exchange didn't go ahead | An exchange didn't go ahead on TradeRight | `NAME`, `REQUEST`, `OTHER` |
 | `offer-reopened` | The buyer reopens a request you offered on; your offer is open again | Your offer is open again on TradeRight | `NAME`, `REQUEST` |
+| `pilot-invite` | Admin invites someone from the waitlist (`/admin/invites`) | You're invited to the TradeRight pilot | `NAME`, `INVITE_URL`, `DAYS` (days until the invite expires) |
+| `licence-expiring` | Daily job: a verified member's licence expires within 30 days (sent once per expiry date) | Your licence expires soon | `NAME`, `EXPIRES` (YYYY-MM-DD) |
+| `licence-expired` | Daily job: the licence has expired; the account is back to unverified until a renewed licence is approved | Your licence has expired | `NAME`, `EXPIRES` (YYYY-MM-DD) |
+
+M4 templates, created and published via the Resend CLI (ids: pilot-invite `4f0a6fb5-49a0-4014-8ca5-3f4f87903f3b`,
+licence-expiring `441f563b-4d25-44a3-83e9-9d16b69db911`, licence-expired `cda7dd7a-d598-412c-a4b2-1567acd216b7`).
+Fallbacks: `NAME` "there", `DAYS` "14", `EXPIRES` "soon" (expiring) / "its expiry date" (expired). licence-expiring asks
+the member to send their new expiry date through Send feedback, since the sender is no-reply.
 
 Notes:
 - `REASON` is only sent when the admin gave one. In `account-suspended`, give `REASON` a fallback value in

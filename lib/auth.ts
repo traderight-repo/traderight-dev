@@ -9,6 +9,8 @@ import { eq } from "drizzle-orm";
 import { validateMember } from "@/lib/member";
 import { findSuburb } from "@/lib/suburbs";
 import { sendTemplate } from "@/lib/email";
+import { checkInvite, normaliseCode } from "@/lib/invites";
+import { TERMS_VERSION } from "@/lib/terms";
 
 export const LICENCE_TAKEN = "This licence number is already registered. Contact support if this is your licence.";
 
@@ -49,6 +51,10 @@ export const auth = betterAuth({
       trade: { type: "string", required: false, defaultValue: "electrical", input: false },
       // input: false — members can never set their own verification status
       verificationStatus: { type: "string", required: false, defaultValue: "pending", input: false },
+      // checked in the create hook; the unique column makes each code single-use
+      inviteCode: { type: "string", required: false },
+      termsVersion: { type: "string", required: false },
+      termsAcceptedAt: { type: "date", required: false, input: false },
     },
   },
   databaseHooks: {
@@ -61,8 +67,18 @@ export const auth = betterAuth({
           const taken = await db.select({ id: schema.user.id }).from(schema.user)
             .where(eq(schema.user.licenceNumber, v.data.licenceNumber)).limit(1);
           if (taken.length) throw new APIError("BAD_REQUEST", { code: "LICENCE_TAKEN", message: LICENCE_TAKEN });
+          const inviteError = await checkInvite(u.inviteCode);
+          if (inviteError) throw new APIError("BAD_REQUEST", { code: "INVITE_INVALID", message: inviteError });
+          if (u.termsVersion !== TERMS_VERSION) {
+            throw new APIError("BAD_REQUEST", { code: "TERMS_REQUIRED", message: "Agree to the terms and privacy policy to join." });
+          }
           const s = findSuburb(v.data.homeSuburb);
-          return { data: { ...u, ...v.data, homeLat: s?.lat ?? null, homeLng: s?.lng ?? null } };
+          return {
+            data: {
+              ...u, ...v.data, inviteCode: normaliseCode(u.inviteCode), termsAcceptedAt: new Date(),
+              homeLat: s?.lat ?? null, homeLng: s?.lng ?? null,
+            },
+          };
         },
       },
     },
