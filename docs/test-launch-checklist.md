@@ -72,6 +72,30 @@ Licence expiry steps:
 
 ## C. Flows (iPhone Safari, Android Chrome, desktop)
 
+**Solo run (one person, 3 accounts).** Logins are in `~/traderight-test-logins.txt`:
+- admin: `mytraderight@gmail.com`
+- seller: `delivered+seller@resend.dev`
+- buyer: `delivered+buyer@resend.dev`
+
+Seller and buyer start `pending`. Use a normal window for the admin, a private window for the seller and another
+browser for the buyer. Any photo works as a licence. Sign-in allows only a few attempts a minute per device
+(429 after that).
+1. Seller and buyer: sign in, then upload a licence photo.
+2. Admin: approve both from the queue, each with an expiry date about a year out.
+3. Run a full exchange:
+   1. Buyer posts a request.
+   2. Seller offers.
+   3. Buyer accepts.
+   4. Both chat.
+   5. Both confirm.
+   6. Both review.
+4. Seller reports the buyer; admin handles it.
+5. Seller sends feedback; admin marks it done.
+6. Waitlist and invite: join as `delivered+wl1@resend.dev`, then admin invites them.
+7. Make a code, open it, withdraw it, then reload: it's refused.
+8. Set expiry dates for the existing verified members.
+9. Check every email in part B and the metrics funnel.
+
 - [ ] `/register` with no code shows the code box and the waitlist. Joining twice with the same email gives the same
       message and creates no duplicate.
 - [ ] Codes:
