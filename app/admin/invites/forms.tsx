@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState } from "react";
 import { Button } from "../../ui";
-import { createCodes, inviteSelected, type InviteState } from "./actions";
+import { createCodes, type InviteState } from "./actions";
 
 function Status({ state }: { state: InviteState }) {
   return (
@@ -28,18 +28,6 @@ export function CreateCodesForm() {
         <Button disabled={pending}>{pending ? "Making…" : "Make codes"}</Button>
       </div>
       <Status state={state} />
-    </form>
-  );
-}
-
-/** Wraps the waitlist table so its checkboxes submit together. */
-export function InviteSelectedForm({ children }: { children: ReactNode }) {
-  const [state, action, pending] = useActionState(inviteSelected, {} as InviteState);
-  return (
-    <form action={action} className="flex flex-col gap-3">
-      {children}
-      <Status state={state} />
-      <div><Button disabled={pending}>{pending ? "Inviting…" : "Invite selected"}</Button></div>
     </form>
   );
 }

@@ -67,7 +67,9 @@ export const auth = betterAuth({
           const taken = await db.select({ id: schema.user.id }).from(schema.user)
             .where(eq(schema.user.licenceNumber, v.data.licenceNumber)).limit(1);
           if (taken.length) throw new APIError("BAD_REQUEST", { code: "LICENCE_TAKEN", message: LICENCE_TAKEN });
-          const inviteError = await checkInvite(u.inviteCode);
+          // sign-up is open; a code is optional, but one that is given must be valid
+          const inviteCode = normaliseCode(u.inviteCode) || null; // null, not "": the column is unique
+          const inviteError = inviteCode && await checkInvite(inviteCode);
           if (inviteError) throw new APIError("BAD_REQUEST", { code: "INVITE_INVALID", message: inviteError });
           if (u.termsVersion !== TERMS_VERSION) {
             throw new APIError("BAD_REQUEST", { code: "TERMS_REQUIRED", message: "Agree to the terms and privacy policy to join." });
@@ -75,7 +77,7 @@ export const auth = betterAuth({
           const s = findSuburb(v.data.homeSuburb);
           return {
             data: {
-              ...u, ...v.data, inviteCode: normaliseCode(u.inviteCode), termsAcceptedAt: new Date(),
+              ...u, ...v.data, inviteCode, termsAcceptedAt: new Date(),
               homeLat: s?.lat ?? null, homeLng: s?.lng ?? null,
             },
           };
