@@ -11,12 +11,12 @@ Six weeks from launch day, then the go/no-go review (plan: `docs/tradeexchange-m
 - [ ] Every verified member has a licence expiry (the queue page shows the count without one)
 - [ ] `/terms` and `/privacy` replaced with reviewed text, `TERMS_VERSION` in `lib/terms.ts` changed from `…-draft`
 - [ ] Playwright suite green against the production preview; manual run-through on an iPhone (Safari) and an Android phone (Chrome)
-- [ ] `traderight.io` "Join" links point to `/register`; launch enquiries added to the waitlist
+- [ ] `traderight.io` "Join" links point to `/register`
 - [ ] Launch cluster picked (suburbs where we know the most electricians)
 
 ## Seeding (week 1)
 - Make one code per person at `/admin/invites` with their name as the note, and send the link personally (text or WhatsApp).
-- Aim for 30–50 electricians in the launch cluster in week 1. Each week after: invite a batch from the waitlist.
+- Aim for 30–50 electricians in the launch cluster in week 1. Sign-up is open, so anyone can also join from `/register` without a code.
 
 ## Daily (about 20 minutes)
 1. **Queue**: verify every licence within 48 hours. Check it against the WA licence register and enter the expiry date from the photo.

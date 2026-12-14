@@ -36,7 +36,7 @@ No code change is needed; when the domain is ready only `EMAIL_FROM` changes (pa
 | Admin | Resend account owner's address | yes |
 | Buyer | `delivered+buyer@resend.dev` | Resend log only |
 | Seller | `delivered+seller@resend.dev` | Resend log only |
-| Waitlist / invites | `delivered+wl1@resend.dev`, `+wl2`, … | Resend log only |
+| Invites | `delivered+wl1@resend.dev`, `+wl2`, … | Resend log only |
 | Bounce | `bounced@resend.dev` | Resend log only |
 
 To get the first invite codes, use admin → **Invites** → create codes, then open the link yourself.
@@ -47,7 +47,6 @@ To get the first invite codes, use admin → **Invites** → create codes, then 
 |---|---|---|
 | `verify-email` | register an account | [ ] |
 | `reset-password` | forgot password on the **owner** account; click the link from your inbox | [ ] |
-| `pilot-invite` | join the waitlist as `+wl1`, then admin → Invites → tick → invite. The link opens `/register?code=…` | [ ] |
 | `licence-approved` | approve the seller (expiry date required) | [ ] |
 | `licence-declined` | decline a licence with a reason; the reason appears in the email | [ ] |
 | `account-suspended` / `account-restored` | suspend, then restore, a member | [ ] |
@@ -91,18 +90,17 @@ browser for the buyer. Any photo works as a licence. Sign-in allows only a few a
    6. Both review.
 4. Seller reports the buyer; admin handles it.
 5. Seller sends feedback; admin marks it done.
-6. Waitlist and invite: join as `delivered+wl1@resend.dev`, then admin invites them.
+6. Register as `delivered+wl1@resend.dev` with no code: the account is created.
 7. Make a code, open it, withdraw it, then reload: it's refused.
 8. Set expiry dates for the existing verified members.
 9. Check every email in part B and the metrics funnel.
 
-- [ ] `/register` with no code shows the code box and the waitlist. Joining twice with the same email gives the same
-      message and creates no duplicate.
+- [ ] `/register` with no code shows the sign-up form, and an account can be created without a code.
 - [ ] Codes:
   - [ ] A made-up code is refused.
   - [ ] A withdrawn code is refused.
   - [ ] A used code is refused.
-  - [ ] A good code shows the form.
+  - [ ] A good code is carried into the form and recorded on the account.
   - [ ] You can't register without ticking terms.
   - [ ] Expired code: check it in the unit tests, because you'd have to wait 14 days.
 - [ ] Register → upload licence photo → admin approves with an expiry date → the photo is purged → `/exchange` opens.

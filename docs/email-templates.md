@@ -23,7 +23,7 @@ to users, and never block sign-up, password reset or an admin decision.
 | `exchange-completed` | Both members confirm the exchange (invites a review within 14 days) | Your exchange is complete on TradeRight | `NAME`, `REQUEST`, `OTHER` |
 | `exchange-cancelled` | The other member marks that the exchange didn't go ahead | An exchange didn't go ahead on TradeRight | `NAME`, `REQUEST`, `OTHER` |
 | `offer-reopened` | The buyer reopens a request you offered on; your offer is open again | Your offer is open again on TradeRight | `NAME`, `REQUEST` |
-| `pilot-invite` | Admin invites someone from the waitlist (`/admin/invites`) | You're invited to the TradeRight pilot | `NAME`, `INVITE_URL`, `DAYS` (days until the invite expires) |
+| `pilot-invite` | Unused: the waitlist was removed when sign-up opened. The Resend template stays. | You're invited to the TradeRight pilot | `NAME`, `INVITE_URL`, `DAYS` (days until the invite expires) |
 | `licence-expiring` | Daily job: a verified member's licence expires within 30 days (sent once per expiry date) | Your licence expires soon | `NAME`, `EXPIRES` (YYYY-MM-DD) |
 | `licence-expired` | Daily job: the licence has expired; the account is back to unverified until a renewed licence is approved | Your licence has expired | `NAME`, `EXPIRES` (YYYY-MM-DD) |
 

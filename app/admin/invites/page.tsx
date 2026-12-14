@@ -4,7 +4,7 @@ import { invitesOverview, inviteUrl } from "@/lib/invites";
 import { Card } from "../../ui";
 import { AdminShell } from "../shell";
 import { revoke } from "./actions";
-import { CreateCodesForm, InviteSelectedForm } from "./forms";
+import { CreateCodesForm } from "./forms";
 
 export const instant = false; // per-request session check; no useful static shell
 
@@ -13,9 +13,8 @@ const th = "font-mono text-[11px] tracking-[1.5px] text-muted uppercase";
 export default async function InvitesPage() {
   // every /admin page must make this call itself: layouts don't re-run on client navigation
   await requireLanding("/admin");
-  const { codes, people } = await invitesOverview();
+  const codes = await invitesOverview();
   const now = new Date();
-  const waiting = people.filter((p) => !p.inviteCode);
 
   return (
     <AdminShell>
@@ -24,34 +23,6 @@ export default async function InvitesPage() {
       <Card className="mb-8 bg-white">
         <h2 className="mb-3 text-lg font-extrabold">Make codes to hand out</h2>
         <CreateCodesForm />
-      </Card>
-
-      <h2 className="mb-3 text-lg font-extrabold">Waitlist ({waiting.length} waiting)</h2>
-      <Card className="mb-8 overflow-x-auto bg-white">
-        {people.length === 0 ? <p className="text-muted">Nobody is on the waitlist.</p> : (
-          <InviteSelectedForm>
-            <table className="w-full text-left text-sm">
-              <thead className={th}>
-                <tr className="border-b border-line"><th className="py-2"><span className="sr-only">Select</span></th><th>Name</th><th>Email</th><th>Phone</th><th>Suburb</th><th>Joined (Perth)</th><th>Invite</th></tr>
-              </thead>
-              <tbody>
-                {people.map((p) => (
-                  <tr key={p.id} className="border-b border-line last:border-0">
-                    <td className="py-3">
-                      {!p.inviteCode && <input type="checkbox" name="id" value={p.id} aria-label={`Invite ${p.name}`} className="size-4" />}
-                    </td>
-                    <td className="font-semibold">{p.name}</td>
-                    <td className="[overflow-wrap:anywhere]">{p.email}</td>
-                    <td>{p.phone}</td>
-                    <td>{p.suburb}</td>
-                    <td>{perthTime(p.createdAt)}</td>
-                    <td className="font-mono">{p.inviteCode ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </InviteSelectedForm>
-        )}
       </Card>
 
       <h2 className="mb-3 text-lg font-extrabold">Codes</h2>

@@ -1,11 +1,11 @@
 import { afterAll, expect, test } from "vitest";
 import { eq, inArray, like } from "drizzle-orm";
 import { db } from "@/db";
-import { adminAuditLog, feedback, invite, user, waitlist } from "@/db/schema";
+import { adminAuditLog, feedback, invite, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { expiryError, perthToday } from "@/lib/admin";
 import { submitFeedback, FEEDBACK_PER_DAY } from "@/lib/feedback";
-import { checkInvite, joinWaitlist, newCode } from "@/lib/invites";
+import { checkInvite, newCode } from "@/lib/invites";
 import { runLicenceExpiry } from "@/lib/licence-expiry";
 import { TERMS_VERSION } from "@/lib/terms";
 import { testInvite } from "@/lib/test-invite";
@@ -30,14 +30,18 @@ afterAll(async () => {
     await db.delete(adminAuditLog).where(inArray(adminAuditLog.targetUserId, ids)); // test cleanup only
     await db.delete(user).where(inArray(user.id, ids));
   }
-  await db.delete(waitlist).where(like(waitlist.email, `test+${run}-%`));
   if (codes.length) await db.delete(invite).where(inArray(invite.code, codes));
 });
 
-test("sign-up needs a valid, unused invite and the current terms", async () => {
+test("sign-up is open without a code; a given code must be valid and unused; terms are required", async () => {
   const revoked = await addInvite({ revokedAt: new Date() });
   const expired = await addInvite({ expiresAt: new Date(Date.now() - 1000) });
-  await expect(signUp("1", { termsVersion: TERMS_VERSION })).rejects.toThrow(/invite-only/);
+  await expect(signUp("0", {})).rejects.toThrow(/terms/);
+  for (const [n, extra] of [["0", {}], ["10", { inviteCode: "  " }]] as const) {
+    const open = await signUp(n, { ...extra, termsVersion: TERMS_VERSION });
+    const [openRow] = await db.select().from(user).where(eq(user.id, open.user.id));
+    expect(openRow.inviteCode).toBeNull(); // null, not "": the column is unique, so two code-less sign-ups must both fit
+  }
   await expect(signUp("1", { termsVersion: TERMS_VERSION, inviteCode: "NOPE2345" })).rejects.toThrow(/isn't valid/);
   await expect(signUp("1", { termsVersion: TERMS_VERSION, inviteCode: revoked })).rejects.toThrow(/withdrawn/);
   await expect(signUp("1", { termsVersion: TERMS_VERSION, inviteCode: expired })).rejects.toThrow(/expired/);
@@ -62,15 +66,6 @@ test("two sign-ups racing on one code: the unique index lets only one in", async
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
   expect(await db.select().from(user).where(eq(user.inviteCode, code))).toHaveLength(1);
 }, 60_000);
-
-test("waitlist validates and never reveals whether an email is already listed", async () => {
-  const entry = { name: "Wait Lister", email: `test+${run}-w@traderight.test`, phone: "0400 000 000", suburb: "Subiaco" };
-  expect(await joinWaitlist({ ...entry, suburb: "Atlantis" })).toMatch(/suburb/);
-  expect(await joinWaitlist({ ...entry, email: "nope" })).toMatch(/email/);
-  expect(await joinWaitlist(entry)).toBeNull();
-  expect(await joinWaitlist({ ...entry, email: entry.email.toUpperCase() })).toBeNull();
-  expect(await db.select().from(waitlist).where(eq(waitlist.email, entry.email))).toHaveLength(1);
-});
 
 test("licence expiry dates: real future dates only; Perth's date, not UTC's", () => {
   expect(perthToday(new Date("2026-12-10T16:30:00Z"))).toBe("2026-12-11"); // 00:30 in Perth
