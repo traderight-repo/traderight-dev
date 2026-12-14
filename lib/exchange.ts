@@ -391,28 +391,33 @@ export async function listThreads(userId: string) {
   }));
 }
 
+export const FEED_PAGE_SIZE = 30;
+export const FEED_MAP_LIMIT = 200;
+
 // columns spelled out: drizzle drops table names in single-table selects, which made this compare offer.request_id = offer.id
 const offerCount = sql<number>`(select count(*) from "offer" where "offer"."request_id" = "exchange_request"."id")`.mapWith(Number);
 
 /**
  * Open requests within `radiusKm` of the viewer's home suburb, nearest first, excluding the viewer's own.
  * Discover and the Map share this (each row has the suburb centroid lat/lng). Empty if the viewer has no suburb.
+ * With `page` (1–100), Discover's paging: that page of FEED_PAGE_SIZE, plus one extra row when a next page exists.
+ * Without it, the Map's single view: the nearest FEED_MAP_LIMIT.
  */
 export async function listFeed(
   viewer: { id: string; homeLat?: number | null; homeLng?: number | null },
-  opts: { radiusKm?: unknown; category?: unknown } = {},
+  opts: { radiusKm?: unknown; category?: unknown; page?: number } = {},
 ) {
   if (viewer.homeLat == null || viewer.homeLng == null) return [];
   const r = Number(opts.radiusKm ?? DEFAULT_RADIUS_KM);
   const radiusKm = Number.isFinite(r) ? Math.min(50, Math.max(1, r)) : DEFAULT_RADIUS_KM;
   const category = (CATEGORIES as readonly unknown[]).includes(opts.category) ? (opts.category as Category) : null;
+  const page = opts.page && Math.min(100, Math.max(1, Math.trunc(opts.page)));
   // haversine, Earth radius 6371 km
   const distance = sql<number>`6371 * 2 * asin(sqrt(
     power(sin(radians(${exchangeRequest.lat} - ${viewer.homeLat}) / 2), 2) +
     cos(radians(${viewer.homeLat})) * cos(radians(${exchangeRequest.lat})) *
     power(sin(radians(${exchangeRequest.lng} - ${viewer.homeLng}) / 2), 2)))`.mapWith(Number);
 
-  // shortcut: nearest 50 open requests, add pagination when the pilot has more
   return db.select({
     id: exchangeRequest.id, category: exchangeRequest.category, partNumber: exchangeRequest.partNumber,
     description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl, suburb: exchangeRequest.suburb,
@@ -426,8 +431,9 @@ export async function listFeed(
       category ? eq(exchangeRequest.category, category) : undefined,
       sql`${distance} <= ${radiusKm}`,
     ))
-    .orderBy(distance, desc(exchangeRequest.createdAt))
-    .limit(50);
+    .orderBy(distance, desc(exchangeRequest.createdAt), exchangeRequest.id)
+    .limit(page ? FEED_PAGE_SIZE + 1 : FEED_MAP_LIMIT)
+    .offset(page ? (page - 1) * FEED_PAGE_SIZE : 0);
 }
 
 export function myRequests(userId: string) {

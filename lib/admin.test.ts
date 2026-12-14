@@ -122,3 +122,19 @@ test("admin decisions email the member; rejected attempts send nothing", async (
     [memberId, "restored", undefined],
   ]);
 });
+
+test("two admins approving at once: exactly one succeeds, one audit row, one email", async () => {
+  const raceId = await signUp("race", "RA");
+  expect(await submitLicence(raceId, jpeg())).toBeNull();
+  const send = vi.mocked(sendStatusEmail);
+  send.mockClear();
+  const results = await Promise.all([
+    reviewMember(adminId, raceId, "approve", "", "2099-06-30"),
+    reviewMember(adminId, raceId, "approve", "", "2099-06-30"),
+  ]);
+  expect(results.filter((r) => r === null)).toHaveLength(1);
+  expect(results.find((r) => r !== null)).toMatch(/just reviewed by someone else|Can.t approve|no licence photo/); // which check catches the loser depends on timing
+  expect(await db.select().from(adminAuditLog).where(eq(adminAuditLog.targetUserId, raceId))).toHaveLength(1);
+  expect((await db.select().from(user).where(eq(user.id, raceId)))[0].verificationStatus).toBe("verified");
+  expect(send).toHaveBeenCalledTimes(1);
+});

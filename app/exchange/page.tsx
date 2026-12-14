@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireLanding } from "@/lib/access";
-import { listFeed } from "@/lib/exchange";
+import { FEED_PAGE_SIZE, listFeed } from "@/lib/exchange";
 import { Toast } from "../ui";
 import { ago, CategoryChips, feedParams, plural } from "./feed";
 import { RadiusControl } from "./radius";
@@ -14,8 +14,11 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/exchang
   const toast = <Toast message={typeof sp.toast === "string" ? sp.toast : undefined} />;
   if (!user.homeSuburb) return <>{toast}<SuburbPrompt /></>;
 
-  const { r, c } = feedParams(sp);
-  const feed = await listFeed(user, { radiusKm: r, category: c });
+  const { r, c, page } = feedParams(sp);
+  const rows = await listFeed(user, { radiusKm: r, category: c, page });
+  const more = rows.length > FEED_PAGE_SIZE;
+  const feed = rows.slice(0, FEED_PAGE_SIZE);
+  const pageHref = (n: number) => `/exchange?${new URLSearchParams({ r: String(r), ...(c && { c }), ...(n > 1 && { page: String(n) }) })}`;
 
   return (
     <>
@@ -23,7 +26,7 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/exchang
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-extrabold tracking-[-0.5px]">Requests near you</h1>
-          <p className="mt-0.5 text-sm text-muted">{plural(feed.length, "open request")} within {r} km of {user.homeSuburb}</p>
+          <p className="mt-0.5 text-sm text-muted">{plural(feed.length, "open request")} within {r} km of {user.homeSuburb}{(page > 1 || more) && ` · page ${page}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <RadiusControl path="/exchange" r={r} c={c} />
@@ -61,6 +64,12 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/exchang
             </li>
           ))}
         </ul>
+      )}
+      {(page > 1 || more) && (
+        <nav aria-label="Pages" className="mt-6 flex justify-between gap-3 text-sm font-semibold">
+          {page > 1 ? <Link href={pageHref(page - 1)} className="rounded-card border border-line bg-white px-4 py-2.5 hover:border-navy">← Previous</Link> : <span />}
+          {more && <Link href={pageHref(page + 1)} className="rounded-card border border-line bg-white px-4 py-2.5 hover:border-navy">More →</Link>}
+        </nav>
       )}
     </>
   );
