@@ -1,8 +1,25 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { adminAuditLog, licenceSubmission, user } from "@/db/schema";
 import { purgeLicences } from "@/lib/verification";
 import { sendStatusEmail } from "@/lib/email";
+
+const RACED = "This member was just reviewed by someone else. Reload to see the current status.";
+
+/**
+ * Updates the member only while their status is still one of `from`, and writes the audit row in the same statement
+ * from the updated row: a concurrent review that commits first leaves this one changing and logging nothing.
+ */
+function guardedUpdate(
+  adminId: string, targetUserId: string, action: string, reason: string | null, from: string[], set: Partial<typeof user.$inferInsert>,
+) {
+  const updated = db.$with("updated").as(
+    db.update(user).set(set).where(and(eq(user.id, targetUserId), inArray(user.verificationStatus, from))).returning({ id: user.id }),
+  );
+  return db.with(updated).insert(adminAuditLog)
+    .select(sql`select gen_random_uuid()::text, ${adminId}, ${updated.id}, ${action}, ${reason}, now() from ${updated}`)
+    .returning({ id: adminAuditLog.id });
+}
 
 export const ADMIN_ACTIONS = ["approve", "decline", "suspend", "restore"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
@@ -36,10 +53,8 @@ export async function reviewMember(
   if (!target) return "Member not found.";
   if (!FROM[action].includes(target.status)) return `Can't ${action} a member who is ${target.status}.`;
 
-  // shortcut: status is checked then written without a lock; fine for one pilot admin, add a WHERE on status if several admins review at once
   const now = new Date();
-  const audit = db.insert(adminAuditLog).values({ adminId, targetUserId, action, reason: reason || null });
-  const setStatus = (verificationStatus: string) => db.update(user).set({ verificationStatus }).where(eq(user.id, targetUserId));
+  const setStatus = (set: Partial<typeof user.$inferInsert>) => guardedUpdate(adminId, targetUserId, action, reason || null, FROM[action], set);
 
   if (action === "approve" || action === "decline") {
     const [open] = await db.select({ id: licenceSubmission.id }).from(licenceSubmission)
@@ -55,20 +70,18 @@ export async function reviewMember(
       }
     }
     const outcome = action === "approve" ? "approved" : "declined";
-    await db.batch([
-      action === "approve"
-        ? db.update(user).set({ verificationStatus: "verified", licenceExpiresAt, licenceExpiryWarnedAt: null }).where(eq(user.id, targetUserId))
-        : setStatus("declined"),
-      db.update(licenceSubmission).set({ outcome, reviewedAt: now }).where(eq(licenceSubmission.id, open.id)),
-      audit,
+    const [applied] = await db.batch([
+      setStatus(action === "approve" ? { verificationStatus: "verified", licenceExpiresAt, licenceExpiryWarnedAt: null } : { verificationStatus: "declined" }),
+      db.update(licenceSubmission).set({ outcome, reviewedAt: now }).where(and(eq(licenceSubmission.id, open.id), isNull(licenceSubmission.outcome))),
     ]);
+    if (!applied.length) return RACED;
     // after the decision is committed; sendStatusEmail never throws, `now` keys idempotency per decision
     await sendStatusEmail(target, action === "approve" ? "approved" : "declined", reason, now);
     return null;
   }
 
   if (action === "suspend") {
-    await db.batch([setStatus("suspended"), audit]);
+    if (!(await setStatus({ verificationStatus: "suspended" })).length) return RACED;
     await sendStatusEmail(target, "suspended", reason, now);
     return null;
   }
@@ -78,7 +91,7 @@ export async function reviewMember(
     .where(and(eq(licenceSubmission.userId, targetUserId), eq(licenceSubmission.outcome, "approved")));
   const [{ expiresAt }] = await db.select({ expiresAt: user.licenceExpiresAt }).from(user).where(eq(user.id, targetUserId));
   const lapsed = expiresAt != null && expiresAt < perthToday();
-  await db.batch([setStatus(approved && !lapsed ? "verified" : "pending"), audit]);
+  if (!(await setStatus({ verificationStatus: approved && !lapsed ? "verified" : "pending" })).length) return RACED;
   await sendStatusEmail(target, "restored", undefined, now);
   return null;
 }
@@ -103,11 +116,8 @@ export async function setLicenceExpiry(adminId: string, targetUserId: string, da
   if (bad) return bad;
   const [target] = await db.select({ status: user.verificationStatus }).from(user).where(eq(user.id, targetUserId));
   if (target?.status !== "verified") return "Only verified members have a licence expiry to set.";
-  await db.batch([
-    db.update(user).set({ licenceExpiresAt: date, licenceExpiryWarnedAt: null }).where(eq(user.id, targetUserId)),
-    db.insert(adminAuditLog).values({ adminId, targetUserId, action: "set-expiry", reason: date }),
-  ]);
-  return null;
+  const applied = await guardedUpdate(adminId, targetUserId, "set-expiry", date, ["verified"], { licenceExpiresAt: date, licenceExpiryWarnedAt: null });
+  return applied.length ? null : RACED;
 }
 
 export const perthTime = (d: Date) =>

@@ -7,7 +7,7 @@ import { sendExchangeEmail } from "@/lib/email";
 import { putRequestPhoto } from "@/lib/storage";
 import { testInvite } from "@/lib/test-invite";
 import {
-  acceptOffer, canAccessThread, cancelExchange, closeRequest, confirmCompletion, createRequest, getRequestForViewer, listFeed,
+  acceptOffer, canAccessThread, cancelExchange, closeRequest, confirmCompletion, createRequest, FEED_PAGE_SIZE, getRequestForViewer, listFeed,
   listThreads, makeOffer, myRequests, parsePrice, reopenRequest, sendMessage, setHomeSuburb, threadFor,
 } from "@/lib/exchange";
 
@@ -163,6 +163,19 @@ test("feed filters by radius, nearest first, excluding own requests", async () =
   expect((await feed("stranger", 999)).map((r) => r.id)).toEqual([near, mid]); // clamped to 50 km
   expect((await feed("buyer", 50)).map((r) => r.id)).toEqual([mid]); // own excluded
   expect(await listFeed({ id: ids.nosub, homeLat: null, homeLng: null })).toEqual([]);
+});
+
+test("feed pages by FEED_PAGE_SIZE with one look-ahead row; the Map gets the nearest FEED_MAP_LIMIT", async () => {
+  // 31 requests at 0,0, far from any real member, so only these are in range of a viewer there
+  await db.insert(exchangeRequest).values(Array.from({ length: FEED_PAGE_SIZE + 1 }, (_, i) => ({
+    buyerId: ids.s1, category: "parts", description: `Paged ${i}`, region: "Test", suburb: "Nowhere", lat: 0, lng: i * 0.001,
+  })));
+  const v = { id: ids.stranger, homeLat: 0, homeLng: 0 };
+  const [p1, p2, all] = [await listFeed(v, { page: 1 }), await listFeed(v, { page: 2 }), await listFeed(v)];
+  expect(p1).toHaveLength(FEED_PAGE_SIZE + 1); // the extra row says a next page exists
+  expect(p2.map((r) => r.description)).toEqual([`Paged ${FEED_PAGE_SIZE}`]);
+  expect(all).toHaveLength(FEED_PAGE_SIZE + 1);
+  expect(await listFeed(v, { page: 500 })).toEqual([]); // clamped to page 100
 });
 
 const reqRow = async (id: string) => (await db.select().from(exchangeRequest).where(eq(exchangeRequest.id, id)))[0];

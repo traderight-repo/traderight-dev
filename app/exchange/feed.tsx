@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { CATEGORIES, type Category, DEFAULT_RADIUS_KM } from "@/lib/exchange";
 
-/** `r` (1–50 km, default 15) and `c` (a category) from Discover/Map searchParams. */
+/** `r` (1–50 km, default 15), `c` (a category) and `page` (1–100, default 1) from Discover/Map searchParams. */
 export function feedParams(sp: Record<string, string | string[] | undefined>) {
   const n = Math.round(Number(sp.r));
   const r = Number.isFinite(n) && sp.r ? Math.min(50, Math.max(1, n)) : DEFAULT_RADIUS_KM;
   const c = (CATEGORIES as readonly unknown[]).includes(sp.c) ? (sp.c as Category) : undefined;
-  return { r, c };
+  const p = Number(sp.page);
+  const page = Number.isInteger(p) && p >= 1 && p <= 100 ? p : 1;
+  return { r, c, page };
 }
 
 export function CategoryChips({ path, r, c }: { path: string; r: number; c?: Category }) {
