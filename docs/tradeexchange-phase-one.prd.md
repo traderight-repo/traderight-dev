@@ -61,6 +61,8 @@ Plus: an admin dashboard (verification queue, suspensions, request and offer mod
 | 3 | Trust and measurement | Mutual completion, blind reviews, profiles, admin moderation and the metrics view work end to end | complete | `.claude/plans/tradeexchange-m3-trust-measurement.plan.md` |
 | 4 | Perth pilot | Real verified electricians in Perth use it; defects fixed and feedback incorporated | in-progress | `.claude/plans/tradeexchange-m4-perth-pilot.plan.md` |
 
+Next phase: open beta across Australia, see [open-beta-tasks.md](open-beta-tasks.md).
+
 ## Open Questions
 - [ ] Why now — what changed that makes this the right time? (not stated in any brief)
 - [ ] Numeric success targets (offer rate, time to first offer, completion rate) — set after pilot baseline?
