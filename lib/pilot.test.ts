@@ -14,7 +14,7 @@ const run = Date.now();
 const codes: string[] = [];
 const body = (n: string) => ({
   email: `test+${run}-p${n}@traderight.test`, password: "correct-horse-battery", name: `Pilot ${n}`,
-  phone: "0400000000", licenceNumber: `PL${String(run).slice(-6)}${n}`, licenceState: "WA", homeRegion: "Peel",
+  phone: "0400000000", licenceNumber: `PL${String(run).slice(-6)}${n}`, licenceState: "WA", homeRegion: "WA",
 });
 const signUp = (n: string, extra: Record<string, unknown>) => auth.api.signUpEmail({ body: { ...body(n), ...extra } as ReturnType<typeof body> });
 const addInvite = async (fields: Partial<typeof invite.$inferInsert> = {}) => {

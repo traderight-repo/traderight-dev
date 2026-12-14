@@ -12,7 +12,7 @@ export default async function Home() {
     <NavyShell>
       <h1 className="mb-3 text-[34px] leading-[1.1] font-extrabold tracking-[-1px]">TradeExchange</h1>
       <p className="mb-8 text-[15px] leading-relaxed text-navy-muted">
-        A members-only exchange for licensed electricians in Perth. Post what you need, get offers from other sparkies.
+        A members-only exchange for licensed electricians across Australia. Post what you need, get offers from other sparkies.
       </p>
       <div className="flex items-center gap-4">
         <Link href="/register" className="rounded-card bg-amber px-4 py-3.5 font-extrabold text-navy hover:brightness-95">

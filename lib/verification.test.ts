@@ -32,7 +32,7 @@ test("upload is private and re-upload leaves exactly one object", async () => {
   const res = await auth.api.signUpEmail({
     body: { ...(await testInvite()),
       email: `test+${run}-lic@traderight.test`, password: "correct-horse-battery", name: "Test Sparky",
-      phone: "0400000000", licenceNumber: `EW${String(run).slice(-7)}`, licenceState: "WA", homeRegion: "Peel",
+      phone: "0400000000", licenceNumber: `EW${String(run).slice(-7)}`, licenceState: "WA", homeRegion: "WA",
     },
   });
   userId = res.user.id;

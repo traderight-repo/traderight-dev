@@ -7,7 +7,7 @@ const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"
 
 export const metadata: Metadata = {
   title: "TradeExchange",
-  description: "Work exchange for licensed electricians in Perth.",
+  description: "Work exchange for licensed electricians across Australia.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

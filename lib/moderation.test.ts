@@ -13,14 +13,14 @@ async function member(key: string, role: string | null = null) {
   ids[key] = `mod-${run}-${key}`;
   await db.insert(user).values({
     id: ids[key], name: `${key} Sparky`, email: `test+${run}-mod-${key}@traderight.test`, phone: "0400000000",
-    licenceNumber: `MD${run}${key}`, licenceState: "WA", homeRegion: "Perth Central", homeSuburb: "Perth",
+    licenceNumber: `MD${run}${key}`, licenceState: "WA", homeRegion: "WA", homeSuburb: "Perth",
     homeLat: -31.9523, homeLng: 115.8613, verificationStatus: "verified", role,
   });
 }
 
 const request = async (description: string) =>
   (await db.insert(exchangeRequest).values({
-    buyerId: ids.buyer, category: "parts", description, region: "Perth Central", suburb: "Perth", lat: -31.9523, lng: 115.8613,
+    buyerId: ids.buyer, category: "parts", description, region: "WA", suburb: "Perth", lat: -31.9523, lng: 115.8613,
   }).returning({ id: exchangeRequest.id }))[0].id;
 
 const reportId = async (key: string, targetId: string) =>

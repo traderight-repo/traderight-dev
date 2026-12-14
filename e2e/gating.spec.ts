@@ -52,7 +52,7 @@ for (const m of members) {
       headers: { origin: baseURL! },
       data: { ...(await inviteFields()),
         email: m.email, password, name: `E2E ${m.key}`, phone: "0400000000",
-        licenceNumber: m.licence, licenceState: "WA", homeRegion: "Peel",
+        licenceNumber: m.licence, licenceState: "WA", homeRegion: "WA",
       },
     });
     expect(res.ok(), await res.text()).toBe(true);

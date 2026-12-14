@@ -9,8 +9,8 @@ export default function TermsPage() {
       <p>TradeExchange is run by TradeRight. It connects licensed electricians who need parts, tools or equipment with members who have them.</p>
       <h2>Who can join</h2>
       <ul>
-        <li>You must hold a current WA electrical licence. We check a photo of it before you can use TradeExchange.</li>
-        <li>During the pilot, joining is by invitation.</li>
+        <li>You must hold a current electrical licence issued by an Australian state or territory. We check a photo of it before you can use TradeExchange.</li>
+        <li>During the beta, anyone in Australia with a current electrical licence can join.</li>
         <li>Keep your licence current. When it expires your account goes back to unverified until you upload the renewed licence.</li>
       </ul>
       <h2>Deals are between members</h2>

@@ -23,7 +23,7 @@ async function member(key: string, homeSuburb: string | undefined, status = "ver
     body: { ...(await testInvite()),
       email: `test+${run}-ex-${key}@traderight.test`, password: "correct-horse-battery", name: `${key} Sparky`,
       phone: "0400000000", licenceNumber: `EX${String(run).slice(-5)}${Object.keys(ids).length}`, licenceState: "WA",
-      homeRegion: "Perth Central", ...(homeSuburb && { homeSuburb }),
+      homeRegion: "WA", ...(homeSuburb && { homeSuburb }),
     },
   });
   ids[key] = res.user.id;
@@ -79,7 +79,7 @@ test("posting: verified with a suburb only, valid fields", async () => {
 
   const id = await post("buyer");
   const [row] = await db.select().from(exchangeRequest).where(eq(exchangeRequest.id, id));
-  expect(row).toMatchObject({ suburb: "Subiaco", lat: -31.947, region: "Perth Central", status: "open" });
+  expect(row).toMatchObject({ suburb: "Subiaco WA 6008", lat: -31.947, region: "WA", status: "open" });
 });
 
 test("offer, accept, thread and messaging", async () => {
@@ -94,7 +94,7 @@ test("offer, accept, thread and messaging", async () => {
 
   const a = await offerOf(reqId, "s1");
   const b = await offerOf(reqId, "s2");
-  expect(a.pickupSuburb).toBe("Joondalup");
+  expect(a.pickupSuburb).toBe("Joondalup WA 6027"); // a legacy plain name is stored as its label
 
   // non-buyers see only their own offer; no contact details anywhere
   const asS2 = await getRequestForViewer(ids.s2, reqId);
@@ -120,7 +120,7 @@ test("offer, accept, thread and messaging", async () => {
   expect(await sendMessage(ids.s1, a.id, "Sure")).toBeNull();
 
   const t = await threadFor(ids.buyer, a.id);
-  expect(t?.other).toEqual({ id: ids.s1, firstName: "s1", suburb: "Joondalup" });
+  expect(t?.other).toEqual({ id: ids.s1, firstName: "s1", suburb: "Joondalup WA 6027" });
   expect(t?.messages.map((m) => m.body)).toEqual(["Can I grab it at 5?", "Sure"]);
   expect(await threadFor(ids.stranger, a.id)).toBeNull();
   const inbox = await listThreads(ids.s1);
@@ -158,7 +158,7 @@ test("feed filters by radius, nearest first, excluding own requests", async () =
   const wide = await feed("stranger", "50");
   expect(wide.map((r) => r.id)).toEqual([near, mid]);
   expect(wide[0].distanceKm).toBeLessThan(wide[1].distanceKm);
-  expect(wide[1]).toMatchObject({ suburb: "Joondalup", buyerFirstName: "s1", offerCount: 0 });
+  expect(wide[1]).toMatchObject({ suburb: "Joondalup WA 6027", buyerFirstName: "s1", offerCount: 0 });
   expect(Object.keys(wide[0])).not.toContain("email");
   expect((await feed("stranger", 999)).map((r) => r.id)).toEqual([near, mid]); // clamped to 50 km
   expect((await feed("buyer", 50)).map((r) => r.id)).toEqual([mid]); // own excluded

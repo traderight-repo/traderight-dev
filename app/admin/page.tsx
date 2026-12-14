@@ -17,7 +17,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const q = String((await searchParams).q ?? "").trim();
   const queue = await db
     .select({
-      id: user.id, name: user.name, licenceNumber: user.licenceNumber, homeRegion: user.homeRegion, submittedAt: licenceSubmission.submittedAt,
+      id: user.id, name: user.name, licenceNumber: user.licenceNumber, licenceState: user.licenceState, homeRegion: user.homeRegion, submittedAt: licenceSubmission.submittedAt,
       // timestamps are stored as UTC wall time (no tz), so compare against UTC now
       hours: sql<number>`floor(extract(epoch from (now() at time zone 'utc') - ${licenceSubmission.submittedAt}) / 3600)::int`,
     })
@@ -52,7 +52,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             <tr className="border-b border-line">
               <th className="py-2">Name</th>
               <th>Licence number</th>
-              <th>Region</th>
+              <th>Home state</th>
               <th>Submitted (Perth)</th>
               <th>Waiting</th>
             </tr>
@@ -65,7 +65,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   <td className="py-3">
                     <Link href={`/admin/users/${m.id}`} className="font-semibold underline">{m.name}</Link>
                   </td>
-                  <td className="font-mono">{m.licenceNumber}</td>
+                  <td className="font-mono">{m.licenceNumber} ({m.licenceState})</td>
                   <td>{m.homeRegion}</td>
                   <td>{perthTime(m.submittedAt)}</td>
                   <td className={late ? "font-semibold text-red-700" : undefined}>

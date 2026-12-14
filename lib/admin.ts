@@ -96,6 +96,7 @@ export async function reviewMember(
   return null;
 }
 
+// deliberate for national use: WA is the latest zone, so a licence never lapses early in any state
 /** Today's date in Perth as YYYY-MM-DD, the form licence expiry dates are stored in. */
 export const perthToday = (at = new Date()) => at.toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
 

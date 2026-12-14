@@ -48,7 +48,7 @@ export async function requireVerified(userId: string): Promise<string | null> {
 export async function setHomeSuburb(userId: string, suburbName: string): Promise<string | null> {
   const s = findSuburb(suburbName);
   if (!s) return "Choose your suburb from the list.";
-  await db.update(user).set({ homeSuburb: s.name, homeLat: s.lat, homeLng: s.lng }).where(eq(user.id, userId));
+  await db.update(user).set({ homeSuburb: s.label, homeRegion: s.state, homeLat: s.lat, homeLng: s.lng }).where(eq(user.id, userId));
   return null;
 }
 
@@ -103,7 +103,7 @@ export async function makeOffer(
   if (priceCents == null) return "Enter a price from $1 to $1,000,000, e.g. 45 or 45.50.";
   const details = str(input.details);
   if (details.length < 2 || details.length > 500) return "Describe the item in 2 to 500 characters.";
-  const pickupSuburb = findSuburb(input.pickupSuburb)?.name ?? str(input.pickupSuburb);
+  const pickupSuburb = findSuburb(input.pickupSuburb)?.label ?? str(input.pickupSuburb);
   if (pickupSuburb.length < 2 || pickupSuburb.length > 60) return "Enter the pickup suburb.";
 
   let offerId: string;

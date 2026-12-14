@@ -12,7 +12,7 @@ async function member(key: string) {
   ids[key] = `rv-${run}-${key}`;
   await db.insert(user).values({
     id: ids[key], name: `${key} Sparky`, email: `test+${run}-rv-${key}@traderight.test`, phone: "0400000000",
-    licenceNumber: `RV${run}${key}`, licenceState: "WA", homeRegion: "Perth Central", homeSuburb: "Perth", verificationStatus: "verified",
+    licenceNumber: `RV${run}${key}`, licenceState: "WA", homeRegion: "WA", homeSuburb: "Perth", verificationStatus: "verified",
   });
 }
 
@@ -20,7 +20,7 @@ async function member(key: string) {
 async function exchange(buyer: string, seller: string, daysAgo = 0, status = "completed") {
   const completedAt = status === "completed" ? new Date(Date.now() - daysAgo * DAY) : null;
   const [r] = await db.insert(exchangeRequest).values({
-    buyerId: ids[buyer], category: "parts", description: "Review test", region: "Perth Central", suburb: "Perth",
+    buyerId: ids[buyer], category: "parts", description: "Review test", region: "WA", suburb: "Perth",
     lat: -31.95, lng: 115.86, status, completedAt,
   }).returning({ id: exchangeRequest.id });
   const [o] = await db.insert(offer).values({
