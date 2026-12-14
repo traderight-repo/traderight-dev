@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Other members see your name, suburb, verified status, ratings and completed exchanges. Never your phone, email or address.</li>
         <li>You choose what to share in a private chat after an offer is accepted.</li>
-        <li>TradeRight admins see your details to verify you, handle reports and run the pilot.</li>
+        <li>TradeRight admins see your details to verify you, handle reports and run the beta.</li>
         <li>We use service providers to host the app, send email and record errors. We don&apos;t sell your information.</li>
       </ul>
       <h2>Your choices</h2>
