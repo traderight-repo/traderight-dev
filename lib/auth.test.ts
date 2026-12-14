@@ -16,7 +16,7 @@ const body = async (n: string) => ({
   phone: "0400000000",
   licenceNumber: `EW${String(run).slice(-6)}${n}`,
   licenceState: "WA",
-  homeRegion: "Perth North",
+  homeRegion: "WA",
 });
 const find = async (n: string) =>
   (await db.select().from(user).where(eq(user.email, email(n))))[0];
@@ -70,6 +70,13 @@ test("duplicate licence number is rejected with a clear error", async () => {
 });
 
 test("direct API sign-up still enforces member rules", async () => {
-  await expect(auth.api.signUpEmail({ body: { ...(await body("4")), licenceState: "NSW" } })).rejects.toThrow(/WA/);
+  await expect(auth.api.signUpEmail({ body: { ...(await body("4")), licenceState: "XX" } })).rejects.toThrow(/state/);
   expect(await find("4")).toBeUndefined();
+});
+
+test("a member outside WA can sign up; the suburb sets their state and centroid", async () => {
+  await auth.api.signUpEmail({ body: { ...(await body("5")), licenceState: "", homeRegion: "", homeSuburb: "richmond vic 3121" } });
+  expect(await find("5")).toMatchObject({
+    homeSuburb: "Richmond VIC 3121", homeRegion: "VIC", licenceState: "VIC", homeLat: expect.any(Number), verificationStatus: "pending",
+  });
 });

@@ -13,5 +13,5 @@ export async function saveSuburb(_prev: SuburbState, formData: FormData): Promis
   const error = await setHomeSuburb(user.id, value);
   if (error) return { error, value };
   revalidatePath("/exchange", "layout"); // top-bar suburb chip, feed and map all depend on it
-  return { saved: findSuburb(value)?.name };
+  return { saved: findSuburb(value)?.label };
 }

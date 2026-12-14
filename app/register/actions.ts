@@ -9,14 +9,14 @@ import { TERMS_VERSION } from "@/lib/terms";
 
 export type RegisterState = { errors: FieldErrors & { terms?: string }; values: Record<string, string> };
 
-const FIELDS = ["name", "email", "password", "phone", "licenceNumber", "homeSuburb", "inviteCode"] as const;
+const FIELDS = ["name", "email", "password", "phone", "licenceNumber", "licenceState", "homeSuburb", "inviteCode"] as const;
 
 export async function register(_prev: RegisterState, formData: FormData): Promise<RegisterState> {
   const input = Object.fromEntries(FIELDS.map((f) => [f, String(formData.get(f) ?? "")]));
   const { password, ...values } = input; // never echo the password back
 
   // all field errors at once for the form; the auth hook re-checks as the real guard
-  const v = validateMember({ ...input, licenceState: "WA" });
+  const v = validateMember(input);
   const errors: RegisterState["errors"] = v.ok ? {} : { ...v.errors };
   // the region comes from the suburb, so a region error means no suburb was picked
   if (errors.homeRegion) {

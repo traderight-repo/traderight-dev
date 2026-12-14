@@ -25,9 +25,9 @@ export default async function MemberPage({ params }: PageProps<"/admin/users/[id
     .orderBy(desc(adminAuditLog.createdAt)).limit(20);
 
   const fields: [string, string | null][] = [
-    ["Email", member.email], ["Phone", member.phone], ["Licence number", member.licenceNumber],
-    ["Licence state", member.licenceState], ["Licence expires", member.licenceExpiresAt ?? "Not recorded"],
-    ["Home region", member.homeRegion], ["Status", member.verificationStatus],
+    ["Email", member.email], ["Phone", member.phone], ["Licence number", `${member.licenceNumber} (${member.licenceState})`],
+    ["Licence expires", member.licenceExpiresAt ?? "Not recorded"],
+    ["Home state", member.homeRegion], ["Status", member.verificationStatus],
     ["Submitted (Perth)", open ? perthTime(open.submittedAt) : "No open submission"],
   ];
 

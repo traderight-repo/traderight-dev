@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useRef } from "react";
-import { SUBURBS } from "@/lib/suburbs";
 import { Button, Field } from "../../../ui";
+import { SuburbInput } from "../../suburb-form";
 import { type OfferState, sendOffer } from "./actions";
 
 const initial: OfferState = { errors: {}, values: {} };
@@ -40,12 +40,7 @@ export function OfferForm({ requestId, summary, homeSuburb }: { requestId: strin
             />
           </Field>
           <Field id="pickupSuburb" label="Pickup suburb" error={errors.pickupSuburb}>
-            <input
-              id="pickupSuburb" name="pickupSuburb" required list="suburb-list" autoComplete="off"
-              defaultValue={values.pickupSuburb ?? homeSuburb}
-              aria-invalid={!!errors.pickupSuburb} aria-describedby="pickupSuburb-error" className="field-input"
-            />
-            <datalist id="suburb-list">{SUBURBS.map((s) => <option key={s.name} value={s.name} />)}</datalist>
+            <SuburbInput id="pickupSuburb" defaultValue={values.pickupSuburb ?? homeSuburb} error={errors.pickupSuburb} />
           </Field>
           <p className="text-[13px] text-muted">Payment is between you and the other member. Agree the exact pickup point in chat once your offer is accepted.</p>
           <p className="field-error" role="alert">{errors.form}</p>

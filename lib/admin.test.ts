@@ -20,7 +20,7 @@ async function signUp(tag: string, prefix: string) {
   const res = await auth.api.signUpEmail({
     body: { ...(await testInvite()),
       email: `test+${run}-${tag}@traderight.test`, password: "correct-horse-battery", name: `Test ${tag}`,
-      phone: "0400000000", licenceNumber: `${prefix}${String(run).slice(-7)}`, licenceState: "WA", homeRegion: "Peel",
+      phone: "0400000000", licenceNumber: `${prefix}${String(run).slice(-7)}`, licenceState: "WA", homeRegion: "WA",
     },
   });
   ids.push(res.user.id);

@@ -28,7 +28,7 @@ export default async function MetricsPage({ searchParams }: PageProps<"/admin/me
     ["Accepted offers mutually confirmed complete", show(m.pctCompleted, "%")],
     ["Repeat participation (members with ≥2 exchanges)", show(m.repeatMembers)],
     ["Registrations", show(m.registrations)],
-    ["Verified members in Perth (now)", show(m.verifiedMembers)],
+    ["Verified members (now)", show(m.verifiedMembers)],
     ["Time from registration to verification (median)", hours(m.medianHoursToVerify)],
     ["Time from registration to verification (90th percentile)", hours(m.p90HoursToVerify)],
     ["Verified after more than 48 hours", show(m.verifiedOver48h)],
@@ -37,7 +37,7 @@ export default async function MetricsPage({ searchParams }: PageProps<"/admin/me
 
   return (
     <AdminShell>
-      <h1 className="mb-4 text-[28px] font-extrabold tracking-[-0.5px]">Pilot metrics</h1>
+      <h1 className="mb-4 text-[28px] font-extrabold tracking-[-0.5px]">Metrics</h1>
       <nav aria-label="Range" className="mb-2 flex flex-wrap gap-2 text-sm">
         {RANGES.map(([r, label]) => (
           <Link key={r} href={`/admin/metrics?range=${r}`} aria-current={r === range ? "page" : undefined}

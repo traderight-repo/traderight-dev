@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { SuburbOptions } from "../exchange/suburb-form";
+import { STATES } from "@/lib/states";
+import { SuburbInput } from "../exchange/suburb-form";
 import { Button, Field } from "../ui";
 import { register, type RegisterState } from "./actions";
 
@@ -31,17 +32,19 @@ export function RegisterForm({ inviteCode }: { inviteCode: string }) {
       {field("email", "Email", "email", "email")}
       {field("password", "Password (8+ characters)", "password", "new-password")}
       {field("phone", "Mobile phone", "tel", "tel")}
-      {field("licenceNumber", "WA electrical licence number")}
+      {field("licenceNumber", "Electrical licence number")}
       <Field id="homeSuburb" label="Home suburb" error={errors.homeSuburb}>
-        <input
-          id="homeSuburb" name="homeSuburb" list="suburbs" required autoComplete="off" defaultValue={values.homeSuburb}
-          aria-invalid={!!errors.homeSuburb} aria-describedby="homeSuburb-error" className="field-input"
-        />
+        <SuburbInput id="homeSuburb" defaultValue={values.homeSuburb} error={errors.homeSuburb} />
       </Field>
-      <SuburbOptions />
-      <p className="text-sm text-navy-muted">
-        Licence state: <strong>WA</strong> — the pilot is open to WA-licensed electricians in Perth.
-      </p>
+      <Field id="licenceState" label="State or territory of your licence" error={errors.licenceState}>
+        <select
+          id="licenceState" name="licenceState" defaultValue={values.licenceState ?? ""}
+          aria-invalid={!!errors.licenceState} aria-describedby="licenceState-error" className="field-input"
+        >
+          <option value="">Same as my home suburb</option>
+          {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </Field>
       <input type="hidden" name="inviteCode" value={inviteCode} />
       <div className="flex flex-col gap-1.5">
         <label className="flex items-start gap-3 text-sm">

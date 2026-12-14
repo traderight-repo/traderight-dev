@@ -1,13 +1,33 @@
 "use client";
 
-import { useActionState } from "react";
-import { SUBURBS } from "@/lib/suburbs";
+import { useActionState, useRef, useState } from "react";
 import { Button, Card, Field } from "../ui";
 import { saveSuburb, type SuburbState } from "./suburb-actions";
 
-/** Options for an `<input list="suburbs">` combobox; the server checks the value with findSuburb. */
-export function SuburbOptions() {
-  return <datalist id="suburbs">{SUBURBS.map((s) => <option key={s.name} value={s.name} />)}</datalist>;
+/**
+ * `<input list>` combobox over every Australian locality: the datalist holds ~10 server matches for what's typed
+ * (/api/suburbs), and the server checks the submitted label with findSuburb.
+ */
+export function SuburbInput({ id, defaultValue, error }: { id: string; defaultValue?: string; error?: string }) {
+  const [options, setOptions] = useState<string[]>([]);
+  const latest = useRef("");
+  const search = async (q: string) => {
+    latest.current = q;
+    if (q.trim().length < 2) return setOptions([]);
+    const res = await fetch(`/api/suburbs?q=${encodeURIComponent(q)}`).catch(() => null);
+    const labels = res?.ok ? ((await res.json()) as string[]) : [];
+    if (latest.current === q) setOptions(labels); // drop replies that arrive after a newer keystroke
+  };
+  return (
+    <>
+      <input
+        id={id} name={id} list={`${id}-options`} required autoComplete="off" defaultValue={defaultValue}
+        placeholder="Suburb or postcode" onChange={(e) => search(e.target.value)}
+        aria-invalid={!!error} aria-describedby={`${id}-error`} className="field-input"
+      />
+      <datalist id={`${id}-options`}>{options.map((o) => <option key={o} value={o} />)}</datalist>
+    </>
+  );
 }
 
 export function SuburbForm({ current }: { current?: string | null }) {
@@ -15,12 +35,8 @@ export function SuburbForm({ current }: { current?: string | null }) {
   return (
     <form action={action} className="flex flex-col gap-3">
       <Field id="homeSuburb" label="Home suburb" error={state.error}>
-        <input
-          id="homeSuburb" name="homeSuburb" list="suburbs" required autoComplete="off" defaultValue={state.value ?? current ?? ""}
-          aria-invalid={!!state.error} aria-describedby="homeSuburb-error" className="field-input"
-        />
+        <SuburbInput id="homeSuburb" defaultValue={state.value ?? current ?? ""} error={state.error} />
       </Field>
-      <SuburbOptions />
       <Button disabled={pending}>{pending ? "Saving…" : current ? "Change suburb" : "Save suburb"}</Button>
       <p role="status" className="text-sm text-ok">{state.saved && !state.error ? `Saved — home suburb is ${state.saved}.` : ""}</p>
     </form>

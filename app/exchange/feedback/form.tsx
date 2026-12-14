@@ -7,7 +7,7 @@ import { sendFeedback, type FeedbackState } from "./actions";
 export function FeedbackForm({ from, max }: { from: string; max: number }) {
   const [state, action, pending] = useActionState(sendFeedback, {} as FeedbackState);
   if (state.sent) {
-    return <p role="status" className="rounded-card border border-line bg-card p-5">Thanks! We read every message during the pilot.</p>;
+    return <p role="status" className="rounded-card border border-line bg-card p-5">Thanks! We read every message.</p>;
   }
   return (
     <form action={action} className="flex flex-col gap-4">

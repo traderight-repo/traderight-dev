@@ -24,7 +24,7 @@ test("median time-to-verify, outcome counts, waiting and overdue", async () => {
 
   await db.insert(user).values({
     id: userId, name: "Metrics Test", email: `test+${run}-metrics@traderight.test`,
-    phone: "0400000000", licenceNumber: `EW${String(run).slice(-7)}M`, licenceState: "WA", homeRegion: "Peel",
+    phone: "0400000000", licenceNumber: `EW${String(run).slice(-7)}M`, licenceState: "WA", homeRegion: "WA",
   });
   const reviewedAt = new Date(from.getTime() + 30 * 60_000);
   const reviewed = (hours: number, outcome: string) =>
@@ -60,7 +60,7 @@ test("pilot metrics: every figure over a seeded window, test users excluded", as
     pilotIds.push(id);
     await db.insert(user).values({
       id, name: `${key} Pilot`, email, phone: "0400000000", licenceNumber: `PM${run}${key}`, licenceState: "WA",
-      homeRegion: "Perth Central", verificationStatus: "verified", createdAt,
+      homeRegion: "WA", verificationStatus: "verified", createdAt,
     });
     return id;
   };
@@ -72,7 +72,7 @@ test("pilot metrics: every figure over a seeded window, test users excluded", as
   await db.insert(licenceSubmission).values([approved(b, 1, 1), approved(s1, 2, 10), approved(s2, 3, 50), approved(t, 1, 100)]);
 
   const req = async (buyerId: string, h: number) => (await db.insert(exchangeRequest).values({
-    buyerId, category: "parts", description: "Pilot metrics", region: "Perth Central", suburb: "Perth", lat: -31.95, lng: 115.86, createdAt: at(h),
+    buyerId, category: "parts", description: "Pilot metrics", region: "WA", suburb: "Perth", lat: -31.95, lng: 115.86, createdAt: at(h),
   }).returning({ id: exchangeRequest.id }))[0].id;
   const off = (requestId: string, sellerId: string, h: number, status: string) =>
     db.insert(offer).values({ requestId, sellerId, priceCents: 1000, details: "x", pickupSuburb: "Perth", status, createdAt: at(h) });

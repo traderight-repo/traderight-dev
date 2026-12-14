@@ -43,7 +43,7 @@ async function member(browser: Browser, baseURL: string, who: Who, i: number) {
     data: { ...(await inviteFields()),
       email: email(who), password, name: people[who].name, phone: "0400000000",
       licenceNumber: `MD${String(run).slice(-6)}${i}`, licenceState: "WA",
-      homeSuburb: people[who].suburb, homeRegion: findSuburb(people[who].suburb)!.region,
+      homeSuburb: people[who].suburb, homeRegion: findSuburb(people[who].suburb)!.state,
     },
   });
   expect(res.ok(), await res.text()).toBe(true); // sign-up leaves the context signed in

@@ -44,7 +44,7 @@ export function ExpiryForm({ userId, current }: { userId: string; current: strin
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="userId" value={userId} />
       <label htmlFor="expiry" className="text-sm font-semibold">
-        Licence expiry date{current ? "" : " (not recorded: check the WA licence register or ask the member)"}
+        Licence expiry date{current ? "" : " (not recorded: check the state licence register or ask the member)"}
       </label>
       <div className="flex flex-wrap gap-2">
         <input id="expiry" name="licenceExpiresAt" type="date" required defaultValue={current ?? undefined} className="field-input w-48" aria-describedby="expiry-status" />

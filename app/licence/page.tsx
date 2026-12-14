@@ -25,7 +25,7 @@ export default async function LicencePage() {
         <SignOut />
       </div>
       <p className="mb-8 text-[15px] leading-relaxed text-navy-muted">
-        TradeExchange is for licensed electricians only. Upload a clear photo of your WA electrical licence.
+        TradeExchange is for licensed electricians only. Upload a clear photo of your electrical licence.
       </p>
       {declineReason !== undefined && (
         <p role="alert" className="mb-6 rounded-card border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-200">
