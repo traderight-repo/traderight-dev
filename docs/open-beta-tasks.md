@@ -33,23 +33,23 @@ Already built on branch `open-signup` (done, pending merge to main):
   domain.
 - [ ] Bot protection on register: Cloudflare Turnstile (`app/register/`), plus a better-auth sign-up rate limit
   (`lib/auth.ts`).
-- [ ] Check status in the WHERE for admin review, so two admins can't act at once (`lib/admin.ts:39`).
+- [x] Check status in the WHERE for admin review, so two admins can't act at once (`lib/admin.ts:39`).
 
 ## 3. Code: Australia-wide (M6, biggest job)
-- [ ] Suburbs: all Australian localities (suburb, state, postcode, centroid), searched on the server. Replaces the
+- [x] Suburbs: all Australian localities (suburb, state, postcode, centroid), searched on the server. Replaces the
   Perth list (`lib/suburbs.ts`).
-- [ ] Drop the Perth `HOME_REGIONS` (`lib/member.ts:4`) and group by state in metrics and admin (`lib/metrics.ts`,
+- [x] Drop the Perth `HOME_REGIONS` (`lib/member.ts:4`) and group by state in metrics and admin (`lib/metrics.ts`,
   `app/admin/page.tsx`, `app/admin/users/[id]/page.tsx`). The nearby search is already distance-based.
-- [ ] Licence state from the suburb; per-state licence-number formats (`lib/member.ts:37,42`).
-- [ ] Time zones: `perthToday` (`lib/admin.ts:87`) → the member's state time zone, or one documented national zone.
-- [ ] Copy: remove "Perth pilot" and "WA only" wording from pages (`app/`) and Resend templates
+- [x] Licence state from the suburb; per-state licence-number formats (done as a loose national rule; per-state formats still unconfirmed) (`lib/member.ts:37,42`).
+- [x] Time zones: `perthToday` (`lib/admin.ts:87`) → the member's state time zone, or one documented national zone. (Kept Perth on purpose: the latest zone, so nothing expires early.)
+- [x] Copy: remove "Perth pilot" and "WA only" wording from pages (`app/`) and Resend templates
   (`docs/email-templates.md`).
-- [ ] Migration: `state` and `postcode` on `user` (`db/schema.ts`), existing members backfilled as WA. Production
+- [x] ~~Migration~~ Not needed (no schema change); existing members' regions set to WA in production 2026-12-14. Was: Migration: `state` and `postcode` on `user` (`db/schema.ts`), existing members backfilled as WA. Production
   only after asking.
 - [ ] Optional: drop the `waitlist` table and the unused `pilot-invite` template. Needs a separate yes.
 
 ## 4. Code: scale
-- [ ] Paginate open requests (`lib/exchange.ts:415`).
+- [x] Paginate open requests (`lib/exchange.ts:415`).
 - [ ] Client-side Blob uploads if the 4 MB limit is hit (`lib/verification.ts:6`).
 - [ ] Sentry source maps (`next.config.ts`).
 - [ ] A re-accept gate when the terms change (`lib/terms.ts`).
