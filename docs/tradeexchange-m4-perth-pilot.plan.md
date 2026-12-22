@@ -1,5 +1,7 @@
 # Plan: TradeExchange M4 — Perth pilot
 
+> Superseded by the open beta (`docs/open-beta.plan.md`): sign-up is open Australia-wide. Open work: `docs/backlog.md`.
+
 ## Summary
 Get real verified Perth electricians onto TradeExchange in a controlled way, see every defect and complaint, and decide after 6 weeks whether the pilot worked. M4 has three parts: **launch readiness** (a small build, about 1 week), the **pilot run** (6 weeks with a weekly fix release), and the **go/no-go review**.
 
