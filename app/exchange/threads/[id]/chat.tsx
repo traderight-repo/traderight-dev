@@ -107,7 +107,7 @@ export function Chat({ offerId, userId, otherName, initial, readOnly }: {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
             }}
-            className="max-h-32 min-h-12 flex-1 resize-none rounded-card border border-line bg-[#f2f1ec] px-3.5 py-3 text-[14.5px] focus:outline-2 focus:outline-navy"
+            className="max-h-32 min-h-12 flex-1 resize-none rounded-card border border-line bg-[#f2f1ec] px-3.5 py-3 text-base focus:outline-2 focus:outline-navy"
           />
           <button type="submit" disabled={sending || !draft.trim()} aria-label="Send"
             className="w-12 flex-none rounded-card bg-navy text-lg text-white disabled:opacity-50">↑</button>
