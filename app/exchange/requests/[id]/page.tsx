@@ -99,7 +99,7 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
           )}
           {!isBuyer && (mine ? (
             <div className={`rounded-[14px] border-2 bg-white px-4 py-3.5 ${mine.status === "accepted" ? "border-ok" : "border-line"}`}>
-              <p className="font-bold">Your offer: <span className="font-mono">{formatPrice(mine.priceCents)}</span> · {STATUS_TEXT[mine.status]}</p>
+              <p className="font-bold">Your offer: <span className="font-mono">{formatPrice(mine.priceCents)}</span> · {mine.status === "closed" && req.closedAt ? "Closed — the buyer closed this request" : STATUS_TEXT[mine.status]}</p>
               {IN_THREAD.includes(mine.status) && (
                 <Link href={`/exchange/threads/${mine.id}`} className="mt-3 inline-flex rounded-card bg-navy px-4 py-2.5 font-bold text-white hover:bg-navy-deep">
                   {mine.status === "accepted" ? `Message ${req.buyerFirstName}` : "Open chat"}
