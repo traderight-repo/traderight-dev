@@ -120,7 +120,7 @@ test("post → two offers → accept → closed offer → chat → both confirm 
 
   // the closed seller can't open the thread
   await bea.goto(threadUrl);
-  await expect(bea.getByText(/could not be found/i)).toBeVisible();
+  await expect(bea.getByRole("heading", { name: "Not found" })).toBeVisible();
 
   // both confirm the handover; it completes only after the second
   await buyer.getByRole("button", { name: "Confirm completed" }).click();

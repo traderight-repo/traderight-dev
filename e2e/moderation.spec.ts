@@ -100,7 +100,7 @@ test("member reports a request → admin hides it → gone from Discover for oth
   await expect(viewer.getByRole("heading", { name: "Requests near you" })).toBeVisible(); // rendered before asserting absence
   await expect(viewer.getByText(need)).toHaveCount(0);
   await viewer.goto(requestUrl);
-  await expect(viewer.getByText(/could not be found/i)).toBeVisible();
+  await expect(viewer.getByRole("heading", { name: "Not found" })).toBeVisible();
   await owner.reload();
   await expect(owner.getByText("An admin hid this request after a report.")).toBeVisible();
 });
