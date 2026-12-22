@@ -103,8 +103,9 @@ export async function makeOffer(
   if (priceCents == null) return "Enter a price from $1 to $1,000,000, e.g. 45 or 45.50.";
   const details = str(input.details);
   if (details.length < 2 || details.length > 500) return "Describe the item in 2 to 500 characters.";
-  const pickupSuburb = findSuburb(input.pickupSuburb)?.label ?? str(input.pickupSuburb);
-  if (pickupSuburb.length < 2 || pickupSuburb.length > 60) return "Enter the pickup suburb.";
+  // a legacy plain WA name still resolves (findSuburb); anything else must be a known label
+  const pickupSuburb = findSuburb(input.pickupSuburb)?.label;
+  if (!pickupSuburb) return "Enter the pickup suburb and choose it from the list.";
 
   let offerId: string;
   try {

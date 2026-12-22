@@ -86,6 +86,7 @@ test("offer, accept, thread and messaging", async () => {
   const reqId = await post("buyer");
   expect(await makeOffer(ids.buyer, reqId, { price: "45", details: "New in box", pickupSuburb: "Subiaco" })).toMatch(/own request/);
   expect(await makeOffer(ids.s1, reqId, { price: "45.555", details: "New in box", pickupSuburb: "Joondalup" })).toMatch(/price/);
+  expect(await makeOffer(ids.s1, reqId, { price: "45", details: "New in box", pickupSuburb: "<b>Narnia</b>" })).toMatch(/^Enter the pickup suburb/);
   emails.mockClear();
   expect(await makeOffer(ids.s1, reqId, { price: "45", details: "New in box", pickupSuburb: "joondalup" })).toBeNull();
   expect(emails).toHaveBeenCalledWith("offer-received", expect.objectContaining({ id: ids.buyer }), expect.objectContaining({ PRICE: "$45" }), expect.any(String));
