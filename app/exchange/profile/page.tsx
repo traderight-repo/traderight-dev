@@ -7,6 +7,7 @@ import { ago, plural } from "../feed";
 import { MemberStats } from "../member-stats";
 import { SuburbForm, SuburbPrompt } from "../suburb-form";
 
+export const metadata = { title: "Profile · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
 const heading = "mb-3 font-mono text-xs tracking-[1.5px] text-muted uppercase";

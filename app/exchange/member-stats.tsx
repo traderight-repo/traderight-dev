@@ -1,9 +1,10 @@
 import type { memberStats } from "@/lib/reviews";
+import { LocalTime } from "../ui/local-time";
 
 type Stats = NonNullable<Awaited<ReturnType<typeof memberStats>>>;
 type Rating = Stats["asSeller"];
 
-const monthYear = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Perth", month: "short", year: "numeric" });
+const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
 
 export function Stars({ n }: { n: number }) {
   return (
@@ -36,7 +37,7 @@ export function MemberStats({ stats }: { stats: Stats }) {
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-muted">Member since {monthYear.format(stats.memberSince)}</p>
+      <p className="mt-2 text-xs text-muted">Member since <LocalTime date={stats.memberSince} options={MONTH_YEAR} /></p>
     </section>
   );
 }

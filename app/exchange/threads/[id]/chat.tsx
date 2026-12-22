@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { LocalTime } from "../../../ui/local-time";
 import { sendChatMessage } from "./actions";
 
 type Msg = { id: string; senderId: string; body: string; createdAt: Date | string; pending?: boolean };
@@ -10,10 +11,7 @@ const KEY = process.env.NEXT_PUBLIC_PUSHER_KEY;
 const CLUSTER = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
 const POLL_MS = 5000;
 
-// fixed zone so the server render and the browser agree
-const time = new Intl.DateTimeFormat("en-AU", {
-  timeZone: "Australia/Perth", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
-});
+const TIME: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" };
 
 export function Chat({ offerId, userId, otherName, initial, readOnly }: {
   offerId: string; userId: string; otherName: string; initial: Msg[]; readOnly?: string;
@@ -76,7 +74,7 @@ export function Chat({ offerId, userId, otherName, initial, readOnly }: {
   return (
     <>
       <div ref={logRef} role="log" aria-live="polite" aria-label={`Conversation with ${otherName}`}
-        className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-card px-4 py-4.5">
+        className="flex max-h-[min(55dvh,520px)] flex-col gap-2.5 overflow-y-auto bg-card px-4 py-4.5">
         <p className="max-w-[90%] self-center rounded-lg bg-line px-3 py-1.5 text-center font-mono text-[11px] text-muted">
           Offer accepted. Share the exact pickup point here. Payment is between you and the other member.
         </p>
@@ -90,7 +88,7 @@ export function Chat({ offerId, userId, otherName, initial, readOnly }: {
               </p>
               <p className="mt-0.5 font-mono text-[11px] text-muted">
                 <span className="sr-only">{mine ? "You" : otherName}, </span>
-                {m.pending ? "Sending…" : time.format(new Date(m.createdAt))}
+                {m.pending ? "Sending…" : <LocalTime date={m.createdAt} options={TIME} />}
               </p>
             </div>
           );
@@ -109,7 +107,7 @@ export function Chat({ offerId, userId, otherName, initial, readOnly }: {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
             }}
-            className="max-h-32 min-h-12 flex-1 resize-none rounded-card border border-line bg-[#f2f1ec] px-3.5 py-3 text-[14.5px] focus:outline-2 focus:outline-navy"
+            className="max-h-32 min-h-12 flex-1 resize-none rounded-card border border-line bg-[#f2f1ec] px-3.5 py-3 text-base focus:outline-2 focus:outline-navy"
           />
           <button type="submit" disabled={sending || !draft.trim()} aria-label="Send"
             className="w-12 flex-none rounded-card bg-navy text-lg text-white disabled:opacity-50">↑</button>

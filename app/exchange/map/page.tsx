@@ -6,6 +6,7 @@ import { RadiusControl } from "../radius";
 import { SuburbPrompt } from "../suburb-form";
 import { MapView, type Pin } from "./map-view";
 
+export const metadata = { title: "Map · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
 export default async function MapPage({ searchParams }: PageProps<"/exchange/map">) {
@@ -31,7 +32,7 @@ export default async function MapPage({ searchParams }: PageProps<"/exchange/map
         <CategoryChips path="/exchange/map" r={r} c={c} />
       </div>
       <div className="flex flex-wrap items-start gap-4">
-        <div className="isolate h-[60vh] min-h-[360px] min-w-[300px] flex-1 overflow-hidden rounded-2xl border border-line md:h-[540px]">
+        <div className="isolate h-[50dvh] min-h-[300px] min-w-[300px] flex-1 overflow-hidden rounded-2xl border border-line md:h-[540px]">
           <MapView home={{ suburb: user.homeSuburb, lat: user.homeLat, lng: user.homeLng }} radiusKm={r} pins={[...pins.values()]} />
         </div>
         <section className="w-full rounded-[14px] border border-line bg-white p-4 md:w-[300px]">

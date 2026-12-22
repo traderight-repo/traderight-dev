@@ -25,7 +25,7 @@ export function ReviewForm({ offerId, otherName }: { offerId: string; otherName:
       </fieldset>
       <label htmlFor="review-comment" className="field-label">Comment (optional)</label>
       <textarea id="review-comment" name="comment" rows={3} maxLength={500} placeholder="How was the item and the handover?"
-        aria-describedby="review-error" className="field-input -mt-2 text-sm" />
+        aria-describedby="review-error" className="field-input -mt-2" />
       <p id="review-error" className="field-error" role="alert">{state.error}</p>
       <Button disabled={pending || !stars} className="self-start py-2.5">{pending ? "Submitting…" : "Submit review"}</Button>
     </form>

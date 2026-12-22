@@ -44,7 +44,7 @@
     @apply font-mono text-[11px] tracking-[1.5px] text-muted uppercase;
   }
   .field-input {
-    @apply w-full rounded-card border border-line bg-white px-4 py-3 text-[15px] text-navy;
+    @apply w-full rounded-card border border-line bg-white px-4 py-3 text-base text-navy; /* 16px: iOS zooms into smaller inputs on focus */
   }
   .field-error {
     @apply text-sm text-red-700;
@@ -58,4 +58,11 @@
   .navy .field-error {
     @apply text-red-300;
   }
+}
+
+/* Leaflet's +/- are 30px on touch screens; 44px tap targets for phones */
+.leaflet-touch .leaflet-bar.leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
 }
