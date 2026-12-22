@@ -53,8 +53,8 @@ export function RegisterForm({ inviteCode }: { inviteCode: string }) {
             aria-invalid={!!errors.terms} aria-describedby="terms-error"
           />
           <span>
-            I agree to the <Link href="/terms" target="_blank" className="font-semibold underline">terms of use</Link> and{" "}
-            <Link href="/privacy" target="_blank" className="font-semibold underline">privacy policy</Link>, including that payment
+            I agree to the <Link href="/terms" target="_blank" className="font-semibold underline">terms of use</Link>
+            {" and "}<Link href="/privacy" target="_blank" className="font-semibold underline">privacy policy</Link>, including that payment
             and goods are arranged directly between members.
           </span>
         </label>
