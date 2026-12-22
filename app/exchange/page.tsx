@@ -37,7 +37,12 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/exchang
       </div>
       <div className="mb-5"><CategoryChips path="/exchange" r={r} c={c} /></div>
 
-      {feed.length === 0 ? (
+      {feed.length === 0 && page > 1 ? (
+        <div className="rounded-[14px] border border-dashed border-[#d6d0c1] bg-white px-5 py-16 text-center text-muted">
+          <p className="text-[17px] font-bold text-navy">No more requests</p>
+          <Link href={pageHref(1)} className="mt-1.5 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">Back to page 1</Link>
+        </div>
+      ) : feed.length === 0 ? (
         <div className="rounded-[14px] border border-dashed border-[#d6d0c1] bg-white px-5 py-16 text-center text-muted">
           <p className="text-[17px] font-bold text-navy">No matches within {r} km — widen the radius</p>
           <p className="mt-1.5 text-sm">Or post a request yourself and let local members offer.</p>
