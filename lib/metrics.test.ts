@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { exchangeRequest, licenceSubmission, offer, report, user } from "@/db/schema";
+import { exchangeRequest, invite, licenceSubmission, offer, report, user } from "@/db/schema";
 import { pilotMetrics, pilotMetricsBetween, verificationMetrics } from "@/lib/metrics";
 
 const run = Date.now();
@@ -104,4 +104,46 @@ test("pilot metrics: every figure over a seeded window, test users excluded", as
   expect(await pilotMetrics(b, "all")).toBeNull(); // not an admin
   await db.update(user).set({ role: "admin" }).where(eq(user.id, t));
   expect(await pilotMetrics(t, "7d")).toMatchObject({ requestsPosted: expect.any(Number) });
+}, 60_000);
+
+test("pilot metrics: by-state breakdown, resend.dev inboxes and withdrawn invites excluded", async () => {
+  const W = Date.UTC(2003, 0, 1) + (run % 300) * 24 * H;
+  const from = new Date(W), to = new Date(W + 24 * H);
+  // "now" member counts are global and shared, so compare before/after for NT (other test files seed WA)
+  const nt = (m: Awaited<ReturnType<typeof pilotMetricsBetween>>) =>
+    m.byState.find((r) => r.state === "NT") ?? { state: "NT", members: 0, verified: 0, pending: 0, requests: 0 };
+  const before = await pilotMetricsBetween(from, to);
+  expect(before.funnel.invited).toBe(0);
+
+  const codes = [`MT${run}A`, `MT${run}B`, `MT${run}C`];
+  const mk = async (key: string, email: string, status: string, inviteCode?: string) => {
+    const id = `pilot-${run}-st-${key}`;
+    pilotIds.push(id);
+    await db.insert(user).values({
+      id, name: `${key} State`, email, phone: "0400000000", licenceNumber: `ST${run}${key}`, licenceState: "NT",
+      homeRegion: "NT", verificationStatus: status, createdAt: new Date(W + H), inviteCode,
+    });
+    return id;
+  };
+  await db.insert(invite).values([
+    { code: codes[0], createdBy: "test", expiresAt: to, createdAt: new Date(W) }, // open, unused: invited
+    { code: codes[1], createdBy: "test", expiresAt: to, createdAt: new Date(W), revokedAt: new Date(W + H) }, // withdrawn: not invited
+    { code: codes[2], createdBy: "test", expiresAt: to, createdAt: new Date(W) }, // used: invited and registered
+  ]);
+  try {
+    const v = await mk("v", `st-${run}-v@metrics.invalid`, "verified", codes[2]);
+    await mk("p", `st-${run}-p@metrics.invalid`, "pending");
+    await mk("r", `delivered+${run}@resend.dev`, "verified"); // Resend test inbox: never counted
+    await db.insert(exchangeRequest).values({
+      buyerId: v, category: "parts", description: "State metrics", region: "NT", suburb: "Darwin City", lat: -12.46, lng: 130.84, createdAt: new Date(W + 2 * H),
+    });
+
+    const after = await pilotMetricsBetween(from, to);
+    expect(after.registrations).toBe(2);
+    expect(after.funnel).toMatchObject({ invited: 2, registered: 1 });
+    const [b, a] = [nt(before), nt(after)];
+    expect([a.members - b.members, a.verified - b.verified, a.pending - b.pending, a.requests - b.requests]).toEqual([2, 1, 1, 1]);
+  } finally {
+    await db.delete(invite).where(inArray(invite.code, codes));
+  }
 }, 60_000);

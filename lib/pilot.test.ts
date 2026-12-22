@@ -67,12 +67,16 @@ test("two sign-ups racing on one code: the unique index lets only one in", async
   expect(await db.select().from(user).where(eq(user.inviteCode, code))).toHaveLength(1);
 }, 60_000);
 
-test("licence expiry dates: real future dates only; Perth's date, not UTC's", () => {
+test("licence expiry dates: real dates from today to 10 years ahead; Perth's date, not UTC's", () => {
   expect(perthToday(new Date("2026-12-10T16:30:00Z"))).toBe("2026-12-11"); // 00:30 in Perth
   expect(expiryError("")).toMatch(/expiry date/);
   expect(expiryError("2030-02-30")).toMatch(/expiry date/);
-  expect(expiryError(perthToday())).toMatch(/expired/);
-  expect(expiryError("2099-01-01")).toBeNull();
+  expect(expiryError(perthToday())).toBeNull(); // still valid on its expiry day
+  expect(expiryError("2026-12-21", false, "2026-12-22")).toMatch(/expired. Decline/);
+  expect(expiryError("2026-12-21", true, "2026-12-22")).toMatch(/suspend the member/); // a verified member can't be declined
+  expect(expiryError("2036-12-22", false, "2026-12-22")).toBeNull();
+  expect(expiryError("2036-12-23", false, "2026-12-22")).toMatch(/10 years/);
+  expect(expiryError("9999-12-31")).toMatch(/10 years/);
 });
 
 test("expiry job warns once inside 30 days and moves expired members back to pending", async () => {

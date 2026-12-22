@@ -12,16 +12,17 @@ export function ReviewForm({ userId, status, hasOpen }: { userId: string; status
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="userId" value={userId} />
+      <input type="hidden" name="status" value={status} />
       {canReview && (
         <>
           <label htmlFor="licenceExpiresAt" className="text-sm font-semibold">Licence expiry date (from the photo; required to approve)</label>
-          <input id="licenceExpiresAt" name="licenceExpiresAt" type="date" className="field-input w-48" aria-describedby="review-status" />
+          <input id="licenceExpiresAt" name="licenceExpiresAt" type="date" defaultValue={state.values?.licenceExpiresAt} className="field-input w-48" aria-describedby="review-status" />
         </>
       )}
       {status !== "suspended" && (
         <>
           <label htmlFor="reason" className="text-sm font-semibold">Reason (required to decline or suspend; the member sees it)</label>
-          <textarea id="reason" name="reason" rows={3} className="field-input" aria-describedby="review-status" />
+          <textarea id="reason" name="reason" rows={3} defaultValue={state.values?.reason} className="field-input" aria-describedby="review-status" />
         </>
       )}
       <p id="review-status" role="status" aria-live="polite" className={state.error ? "field-error" : "text-sm text-ok"}>
@@ -47,7 +48,7 @@ export function ExpiryForm({ userId, current }: { userId: string; current: strin
         Licence expiry date{current ? "" : " (not recorded: check the state licence register or ask the member)"}
       </label>
       <div className="flex flex-wrap gap-2">
-        <input id="expiry" name="licenceExpiresAt" type="date" required defaultValue={current ?? undefined} className="field-input w-48" aria-describedby="expiry-status" />
+        <input id="expiry" name="licenceExpiresAt" type="date" required defaultValue={state.values?.licenceExpiresAt ?? current ?? undefined} className="field-input w-48" aria-describedby="expiry-status" />
         <button disabled={pending} className={`${btn} bg-navy`}>Save expiry</button>
       </div>
       <p id="expiry-status" role="status" aria-live="polite" className={state.error ? "field-error" : "text-sm text-ok"}>

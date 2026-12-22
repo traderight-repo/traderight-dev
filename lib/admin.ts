@@ -37,12 +37,12 @@ const FROM: Record<AdminAction, string[]> = {
  * Re-checks the caller is an admin itself, so every entry point is safe.
  */
 export async function reviewMember(
-  adminId: string, targetUserId: string, action: AdminAction, reason = "", licenceExpiresAt = "",
+  adminId: string, targetUserId: string, action: AdminAction, reason = "", licenceExpiresAt = "", seenStatus?: string,
 ): Promise<string | null> {
   const [caller] = await db.select({ role: user.role }).from(user).where(eq(user.id, adminId));
   if (caller?.role !== "admin") return "Only admins can do that.";
   if (!ADMIN_ACTIONS.includes(action)) return "Unknown action.";
-  reason = reason.trim();
+  reason = sentence(reason);
   if ((action === "decline" || action === "suspend") && !reason) return "Give a reason. The member will see it.";
   if (action === "approve") {
     const bad = expiryError(licenceExpiresAt);
@@ -51,6 +51,8 @@ export async function reviewMember(
 
   const [target] = await db.select({ id: user.id, email: user.email, name: user.name, status: user.verificationStatus }).from(user).where(eq(user.id, targetUserId));
   if (!target) return "Member not found.";
+  // the status changed since the admin's page loaded: another admin got there first
+  if (seenStatus && seenStatus !== target.status) return RACED;
   if (!FROM[action].includes(target.status)) return `Can't ${action} a member who is ${target.status}.`;
 
   const now = new Date();
@@ -81,7 +83,15 @@ export async function reviewMember(
   }
 
   if (action === "suspend") {
-    if (!(await setStatus({ verificationStatus: "suspended" })).length) return RACED;
+    // close any open submission with the suspension so a later restore asks for a fresh photo instead of an empty review
+    const [applied] = await db.batch([
+      setStatus({ verificationStatus: "suspended" }),
+      db.update(licenceSubmission).set({ outcome: "suspended", reviewedAt: now })
+        .where(and(eq(licenceSubmission.userId, targetUserId), isNull(licenceSubmission.outcome))),
+    ]);
+    if (!applied.length) return RACED;
+    // after commit: a suspension can last indefinitely, so keep no licence photo; a failed delete is logged, never thrown
+    await purgeLicences(targetUserId).catch((e) => console.error("licence purge on suspend failed", targetUserId, e));
     await sendStatusEmail(target, "suspended", reason, now);
     return null;
   }
@@ -100,20 +110,36 @@ export async function reviewMember(
 /** Today's date in Perth as YYYY-MM-DD, the form licence expiry dates are stored in. */
 export const perthToday = (at = new Date()) => at.toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
 
-/** Why `date` can't be a licence expiry date, or null. Expiry must be a real date after today (Perth). */
-export function expiryError(date: string): string | null {
+export const MAX_EXPIRY_YEARS = 10;
+
+/**
+ * Why `date` can't be a licence expiry date, or null. Expiry must be a real date from today (Perth; a licence is
+ * valid on its expiry day) to 10 years ahead. `verified` picks the wording for a member who is already verified.
+ */
+export function expiryError(date: string, verified = false, today = perthToday()): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
     return "Enter the licence expiry date shown on the photo.";
   }
-  if (date <= perthToday()) return "That licence has expired. Decline it and ask for the current licence.";
+  if (date < today) {
+    return verified
+      ? "That date has passed. Enter the current licence's expiry date, or suspend the member until they provide one."
+      : "That licence has expired. Decline it and ask for the current licence.";
+  }
+  if (date > `${Number(today.slice(0, 4)) + MAX_EXPIRY_YEARS}${today.slice(4)}`) return `Check the date: licences don't run more than ${MAX_EXPIRY_YEARS} years.`;
   return null;
 }
+
+/** Trimmed, ending in . ! or ? so it reads as a sentence wherever it is shown to the member. */
+export const sentence = (text: string) => {
+  const t = text.trim();
+  return !t || /[.!?]$/.test(t) ? t : `${t}.`;
+};
 
 /** Admin records the expiry date for a verified member (backfill for members approved before expiry was kept). */
 export async function setLicenceExpiry(adminId: string, targetUserId: string, date: string): Promise<string | null> {
   const [caller] = await db.select({ role: user.role }).from(user).where(eq(user.id, adminId));
   if (caller?.role !== "admin") return "Only admins can do that.";
-  const bad = expiryError(date);
+  const bad = expiryError(date, true);
   if (bad) return bad;
   const [target] = await db.select({ status: user.verificationStatus }).from(user).where(eq(user.id, targetUserId));
   if (target?.status !== "verified") return "Only verified members have a licence expiry to set.";
@@ -129,5 +155,6 @@ export async function latestReason(targetUserId: string, action: "decline" | "su
   const [row] = await db.select({ reason: adminAuditLog.reason }).from(adminAuditLog)
     .where(and(eq(adminAuditLog.targetUserId, targetUserId), eq(adminAuditLog.action, action)))
     .orderBy(desc(adminAuditLog.createdAt)).limit(1);
-  return row?.reason ?? null;
+  // decline/suspend reasons stored before they were punctuated; the expire note is followed by the page's own "."
+  return row?.reason == null ? null : action === "expire" ? row.reason : sentence(row.reason);
 }

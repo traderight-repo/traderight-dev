@@ -26,8 +26,8 @@ export async function verificationMetrics(from: Date, to: Date) {
 export type MetricsRange = "7d" | "30d" | "all";
 const RANGE_DAYS: Record<MetricsRange, number | null> = { "7d": 7, "30d": 30, all: null };
 
-// test sign-ups share the database; they never count towards the pilot's numbers
-const real = (email: unknown) => sql`${email} not like '%@traderight.test'`;
+// test sign-ups (and Resend's test/simulated inboxes) share the database; they never count towards the pilot's numbers
+const real = (email: unknown) => sql`(${email} not like '%@traderight.test' and ${email} not like '%@resend.dev')`;
 const num = (v: unknown) => (v == null ? null : Number(v));
 
 /**
@@ -36,7 +36,7 @@ const num = (v: unknown) => (v == null ? null : Number(v));
  */
 export async function pilotMetricsBetween(from: Date, to: Date) {
   const inRange = (col: typeof exchangeRequest.createdAt | typeof user.createdAt) => and(gte(col, from), lt(col, to));
-  const [requests, exchanges, members, reports, invites] = await Promise.all([
+  const [requests, exchanges, members, reports, invites, states] = await Promise.all([
     db.execute(sql`
       with r as (
         select ${exchangeRequest.createdAt} as created_at, (
@@ -84,6 +84,7 @@ export async function pilotMetricsBetween(from: Date, to: Date) {
       with i as (
         select u.id as uid from ${invite} left join "user" u on u.invite_code = ${invite.code}
         where ${invite.createdAt} >= ${from} and ${invite.createdAt} < ${to} and (u.id is null or ${real(sql`u.email`)})
+          and (${invite.revokedAt} is null or u.id is not null) -- a withdrawn code nobody used was never really an invite
       )
       select count(*) as invited, count(uid) as registered,
         count(*) filter (where exists (select 1 from "licence_submission" l where l.user_id = uid and l.outcome = 'approved')) as verified,
@@ -92,6 +93,21 @@ export async function pilotMetricsBetween(from: Date, to: Date) {
         count(*) filter (where exists (select 1 from "offer" o join "exchange_request" r on r.id = o.request_id
           where o.status = 'completed' and (o.seller_id = uid or r.buyer_id = uid))) as completed
       from i`),
+    // by home state: members as they stand now, requests posted in the range
+    db.execute<{ state: string; members: string; verified: string; pending: string; requests: string }>(sql`
+      with m as (
+        select ${user.homeRegion} as state, count(*) as members,
+          count(*) filter (where ${user.verificationStatus} = 'verified') as verified,
+          count(*) filter (where ${user.verificationStatus} = 'pending') as pending
+        from ${user} where ${real(user.email)} group by 1
+      ), r as (
+        select ${exchangeRequest.region} as state, count(*) as requests from ${exchangeRequest}
+        join "user" b on b.id = ${exchangeRequest.buyerId}
+        where ${real(sql`b.email`)} and ${inRange(exchangeRequest.createdAt)} group by 1
+      )
+      select state, coalesce(members, 0) as members, coalesce(verified, 0) as verified, coalesce(pending, 0) as pending,
+        coalesce(requests, 0) as requests
+      from m full join r using (state) order by state`),
   ]);
   const [rq, ex, mb, rp, iv] = [requests.rows[0], exchanges.rows[0], members.rows[0], reports.rows[0], invites.rows[0]];
   const posted = Number(rq.posted), accepted = Number(ex.accepted), completed = Number(ex.completed);
@@ -115,6 +131,9 @@ export async function pilotMetricsBetween(from: Date, to: Date) {
       invited: Number(iv.invited), registered: Number(iv.registered), verified: Number(iv.verified),
       active: Number(iv.active), completed: Number(iv.completed),
     },
+    byState: states.rows.map((r) => ({
+      state: r.state, members: Number(r.members), verified: Number(r.verified), pending: Number(r.pending), requests: Number(r.requests),
+    })),
   };
 }
 

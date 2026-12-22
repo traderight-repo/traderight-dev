@@ -70,6 +70,22 @@ export default async function MetricsPage({ searchParams }: PageProps<"/admin/me
           </Card>
         ))}
       </div>
+      <h2 className="mt-10 mb-1 text-lg font-extrabold">By home state</h2>
+      <p className="mb-4 text-xs text-muted">Members as they stand now; requests posted in the range.</p>
+      <Card className="overflow-x-auto bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="font-mono text-[11px] tracking-[1.5px] text-muted uppercase">
+            <tr className="border-b border-line"><th className="py-2">State</th><th>Members</th><th>Verified</th><th>Pending</th><th>Requests</th></tr>
+          </thead>
+          <tbody>
+            {m.byState.map((r) => (
+              <tr key={r.state} className="border-b border-line last:border-0">
+                <td className="py-2 font-semibold">{r.state}</td><td>{r.members}</td><td>{r.verified}</td><td>{r.pending}</td><td>{r.requests}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
     </AdminShell>
   );
 }

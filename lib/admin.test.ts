@@ -5,12 +5,13 @@ import { del, head } from "@vercel/blob";
 import { db } from "@/db";
 import { adminAuditLog, licenceSubmission, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { latestReason, reviewMember } from "@/lib/admin";
+import { latestReason, perthToday, reviewMember } from "@/lib/admin";
 import { submitLicence } from "@/lib/verification";
 import { sendStatusEmail } from "@/lib/email";
 import { testInvite } from "@/lib/test-invite";
 
 const run = Date.now();
+const EXPIRY = `${Number(perthToday().slice(0, 4)) + 2}-06-30`;
 const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], "licence.jpg");
 const ids: string[] = [];
 const keys: string[] = [];
@@ -67,7 +68,7 @@ test("decline needs a reason, keeps the photo, and the reason reaches the member
   expect(sub.reviewedAt).toBeInstanceOf(Date);
   expect((await head(sub.storageKey!)).size).toBeGreaterThan(0); // kept on decline
   expect(await status()).toBe("declined");
-  expect(await latestReason(memberId, "decline")).toBe("Photo is blurry");
+  expect(await latestReason(memberId, "decline")).toBe("Photo is blurry."); // punctuated: the member page runs on after it
   expect(await audits()).toHaveLength(1);
 });
 
@@ -83,21 +84,23 @@ test("re-upload after decline opens a new submission and deletes the declined ph
 });
 
 test("approve purges the photo, verifies the member and writes one audit row", async () => {
-  expect(await reviewMember(adminId, memberId, "approve", "", "2099-06-30")).toBeNull();
+  expect(await reviewMember(adminId, memberId, "approve", "", EXPIRY)).toBeNull();
   const open = (await subs())[1];
   expect(open).toMatchObject({ outcome: "approved", storageKey: null });
   expect(open.purgedAt).toBeInstanceOf(Date);
   await expect(head(keys[1])).rejects.toThrow();
   expect(await status()).toBe("verified");
   expect((await audits()).map((a) => a.action).sort()).toEqual(["approve", "decline"]);
-  expect(await reviewMember(adminId, memberId, "approve", "", "2099-06-30")).toMatch(/Can't approve/);
+  expect(await reviewMember(adminId, memberId, "approve", "", EXPIRY)).toMatch(/Can't approve/);
+  // an admin whose page still showed "pending" lost a race: say so, not "can't decline a verified member"
+  expect(await reviewMember(adminId, memberId, "decline", "Blurry", "", "pending")).toMatch(/just reviewed by someone else/);
 });
 
 test("suspend needs a reason; restore returns a previously verified member to verified", async () => {
   expect(await reviewMember(adminId, memberId, "suspend")).toMatch(/reason/);
   expect(await reviewMember(adminId, memberId, "suspend", "Abusive messages")).toBeNull();
   expect(await status()).toBe("suspended");
-  expect(await latestReason(memberId, "suspend")).toBe("Abusive messages");
+  expect(await latestReason(memberId, "suspend")).toBe("Abusive messages.");
   expect(await reviewMember(adminId, memberId, "restore")).toBeNull();
   expect(await status()).toBe("verified");
   const log = await audits();
@@ -111,6 +114,20 @@ test("restoring a never-verified member puts them back to pending", async () => 
   expect((await db.select().from(user).where(eq(user.id, otherId)))[0].verificationStatus).toBe("pending");
 });
 
+test("suspending a pending member deletes their photo and closes the submission; restore asks for a new one", async () => {
+  const id = await signUp("susp", "SP");
+  expect(await submitLicence(id, jpeg())).toBeNull();
+  const [{ storageKey }] = await db.select().from(licenceSubmission).where(eq(licenceSubmission.userId, id));
+  keys.push(storageKey!);
+  expect(await reviewMember(adminId, id, "suspend", "Duplicate account")).toBeNull();
+  const [sub] = await db.select().from(licenceSubmission).where(eq(licenceSubmission.userId, id));
+  expect(sub).toMatchObject({ outcome: "suspended", storageKey: null });
+  expect(sub.purgedAt).toBeInstanceOf(Date);
+  await expect(head(storageKey!)).rejects.toThrow();
+  expect(await reviewMember(adminId, id, "restore")).toBeNull();
+  expect((await db.select().from(user).where(eq(user.id, id)))[0].verificationStatus).toBe("pending");
+});
+
 test("admin decisions email the member; rejected attempts send nothing", async () => {
   const send = vi.mocked(sendStatusEmail);
   send.mockClear();
@@ -118,7 +135,7 @@ test("admin decisions email the member; rejected attempts send nothing", async (
   expect(await reviewMember(adminId, memberId, "suspend", "Spam")).toBeNull();
   expect(await reviewMember(adminId, memberId, "restore")).toBeNull();
   expect(send.mock.calls.map(([u, status, reason]) => [u.id, status, reason])).toEqual([
-    [memberId, "suspended", "Spam"],
+    [memberId, "suspended", "Spam."],
     [memberId, "restored", undefined],
   ]);
 });
@@ -129,8 +146,8 @@ test("two admins approving at once: exactly one succeeds, one audit row, one ema
   const send = vi.mocked(sendStatusEmail);
   send.mockClear();
   const results = await Promise.all([
-    reviewMember(adminId, raceId, "approve", "", "2099-06-30"),
-    reviewMember(adminId, raceId, "approve", "", "2099-06-30"),
+    reviewMember(adminId, raceId, "approve", "", EXPIRY),
+    reviewMember(adminId, raceId, "approve", "", EXPIRY),
   ]);
   expect(results.filter((r) => r === null)).toHaveLength(1);
   expect(results.find((r) => r !== null)).toMatch(/just reviewed by someone else|Can.t approve|no licence photo/); // which check catches the loser depends on timing
