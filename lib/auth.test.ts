@@ -80,3 +80,15 @@ test("a member outside WA can sign up; the suburb sets their state and centroid"
     homeSuburb: "Richmond VIC 3121", homeRegion: "VIC", licenceState: "VIC", homeLat: expect.any(Number), verificationStatus: "pending",
   });
 });
+
+test("a member can't change sign-up-only fields through /update-user, but can still change their name", async () => {
+  const { headers: res } = await auth.api.signUpEmail({ body: await body("9"), returnHeaders: true });
+  const headers = new Headers({ cookie: res.getSetCookie().map((c) => c.split(";")[0]).join("; ") });
+  const before = await find("9");
+  for (const field of ["licenceNumber", "phone", "homeSuburb", "homeRegion", "licenceState", "inviteCode", "termsVersion"]) {
+    await expect(auth.api.updateUser({ headers, body: { [field]: "Hacked" } })).rejects.toThrow(/can't be changed/);
+  }
+  expect(await find("9")).toMatchObject({ licenceNumber: before.licenceNumber, phone: before.phone, homeRegion: before.homeRegion });
+  await auth.api.updateUser({ headers, body: { name: "Renamed Sparky" } });
+  expect((await find("9")).name).toBe("Renamed Sparky");
+});

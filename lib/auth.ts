@@ -14,6 +14,8 @@ import { TERMS_VERSION } from "@/lib/terms";
 
 export const LICENCE_TAKEN = "This licence number is already registered. Contact support if this is your licence.";
 
+const SIGNUP_ONLY = ["phone", "licenceNumber", "licenceState", "homeRegion", "homeSuburb", "inviteCode", "termsVersion"];
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   // shortcut: verification email is sent but not required yet; set requireEmailVerification once
@@ -81,6 +83,15 @@ export const auth = betterAuth({
               homeLat: s?.lat ?? null, homeLng: s?.lng ?? null,
             },
           };
+        },
+      },
+      // input:false would also block sign-up, so lock these on the member's own /update-user instead;
+      // the app changes them with direct db writes (setHomeSuburb), which skip these hooks
+      update: {
+        before: async (u, ctx) => {
+          if (ctx?.path !== "/update-user") return;
+          const locked = SIGNUP_ONLY.filter((k) => k in u);
+          if (locked.length) throw new APIError("BAD_REQUEST", { code: "FIELD_NOT_ALLOWED", message: `${locked.join(", ")} can't be changed here.` });
         },
       },
     },
