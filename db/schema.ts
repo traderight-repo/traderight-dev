@@ -123,7 +123,7 @@ export const licenceSubmission = pgTable(
     storageKey: text("storage_key"),
     submittedAt: timestamp("submitted_at").defaultNow().notNull(),
     reviewedAt: timestamp("reviewed_at"),
-    outcome: text("outcome"), // null = awaiting review | approved | declined
+    outcome: text("outcome"), // null = awaiting review | approved | declined | suspended (closed unreviewed)
     purgedAt: timestamp("purged_at"),
   },
   (t) => [index("licence_submission_userId_idx").on(t.userId)],
