@@ -40,9 +40,9 @@ Already built on branch `open-signup` (merged to main):
 ## 3. Code: Australia-wide (M6, biggest job)
 - [x] Suburbs: all Australian localities (suburb, state, postcode, centroid), searched on the server. Replaces the
   Perth list (`lib/suburbs.ts`).
-- [ ] Drop the Perth `HOME_REGIONS` (`lib/member.ts:4`) and group by state in metrics and admin (`lib/metrics.ts`,
+- [x] Drop the Perth `HOME_REGIONS` (`lib/member.ts:4`) and group by state in metrics and admin (`lib/metrics.ts`,
   `app/admin/page.tsx`, `app/admin/users/[id]/page.tsx`). The nearby search is already distance-based.
-  (Not actually done: metrics still not grouped by state; fix in progress on `fix-admin`.)
+  (Metrics grouped by state 2026-12-22.)
 - [x] Licence state from the suburb; per-state licence-number formats (done as a loose national rule; per-state formats still unconfirmed) (`lib/member.ts:37,42`).
 - [x] Time zones: `perthToday` (`lib/admin.ts:87`) → the member's state time zone, or one documented national zone. (Kept Perth on purpose: the latest zone, so nothing expires early.)
 - [x] Copy: remove "Perth pilot" and "WA only" wording from pages (`app/`) and Resend templates

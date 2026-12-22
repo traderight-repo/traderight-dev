@@ -5,38 +5,38 @@ The single place for open work: bugs, development tasks, product work and owner 
 ## Bugs (live QA, 2026-12-22)
 Severity: S1 data loss or exposure; S2 broken with a workaround; S3 cosmetic or polish.
 
-**Fixed on `fix-security` (pending merge)**
-- [ ] S1 HIGH: members could rewrite licence and profile fields via `/api/auth/update-user`.
-- [ ] S2: unescaped member text in emails.
-- [ ] S2: pickup suburb was free text.
-- [ ] S2: no security headers.
-- [ ] S2: licence page crashed on files over 4.5 MB or ones that can't be decoded.
+**Fixed 2026-12-22 (security)**
+- [x] S1 HIGH: members could rewrite licence and profile fields via `/api/auth/update-user`.
+- [x] S2: unescaped member text in emails.
+- [x] S2: pickup suburb was free text.
+- [x] S2: no security headers.
+- [x] S2: licence page crashed on files over 4.5 MB or ones that can't be decoded.
 
-**Fixed on `fix-ui` (pending merge)**
-- [ ] S2: times hard-coded to Perth for members.
-- [ ] S3: wrong "buyer chose another offer" text when the buyer closes a request.
-- [ ] S3: unstyled 404 page.
-- [ ] S3: empty page-2 message.
-- [ ] S3: iOS zoom on inputs under 16px.
-- [ ] S3: tap targets under 44px.
-- [ ] S3: map traps scrolling.
-- [ ] S3: thread message box below the fold.
-- [ ] S3: terms label spacing.
-- [ ] S3: same page title everywhere.
-- [ ] S3: suburb lookup on every keystroke.
-- [ ] S3: dead suburb pill.
+**Fixed 2026-12-22 (member UI)**
+- [x] S2: times hard-coded to Perth for members.
+- [x] S3: wrong "buyer chose another offer" text when the buyer closes a request.
+- [x] S3: unstyled 404 page.
+- [x] S3: empty page-2 message.
+- [x] S3: iOS zoom on inputs under 16px.
+- [x] S3: tap targets under 44px.
+- [x] S3: map traps scrolling.
+- [x] S3: thread message box below the fold.
+- [x] S3: terms label spacing.
+- [x] S3: same page title everywhere.
+- [x] S3: suburb lookup on every keystroke.
+- [x] S3: dead suburb pill.
 
-**In progress on `fix-admin`**
-- [ ] S2: metrics not grouped by state.
-- [ ] S2: QA accounts counted in metrics.
-- [ ] S2: withdrawn invites counted in metrics.
-- [ ] S2: expiry-date rules: today rejected, wrong "Decline it" text, no upper bound.
-- [ ] S3: message shown to the admin who loses a review race.
-- [ ] S3: admin form clears typed values on error.
-- [ ] S3: decline copy missing a full stop.
-- [ ] S3: admin search treats `%` and `_` as wildcards.
-- [ ] S2: a suspended pending member keeps their licence photo.
-- [ ] S2: Darwin 0800 missing; junk localities ("North Pole VIC 9999", PO boxes).
+**Fixed 2026-12-22 (admin and data)**
+- [x] S2: metrics not grouped by state.
+- [x] S2: QA accounts counted in metrics.
+- [x] S2: withdrawn invites counted in metrics.
+- [x] S2: expiry-date rules: today rejected, wrong "Decline it" text, no upper bound.
+- [x] S3: message shown to the admin who loses a review race.
+- [x] S3: admin form clears typed values on error.
+- [x] S3: decline copy missing a full stop.
+- [x] S3: admin search treats `%` and `_` as wildcards.
+- [x] S2: a suspended pending member keeps their licence photo.
+- [x] S2: Darwin 0800 missing; junk localities ("North Pole VIC 9999", PO boxes).
 
 **Still open**
 - [ ] S2: sign-up reveals that an email exists (fix with email verification).
@@ -46,7 +46,6 @@ Severity: S1 data loss or exposure; S2 broken with a workaround; S3 cosmetic or 
 - [ ] S2: request photos are public by URL, but the copy says only verified members can see them.
 - [ ] S3: seller can't re-offer after a request is reopened (decide if intended).
 - [ ] S2: request photo form may have the same over-4.5 MB crash.
-- [ ] S2: email escaping turns `&` into `&amp;` in reset and verify URLs (check the plain-text templates).
 
 ## Development tasks
 From `docs/open-beta-tasks.md` parts 2, 4 and 5.
