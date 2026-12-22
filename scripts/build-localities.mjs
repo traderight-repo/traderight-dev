@@ -45,25 +45,37 @@ const col = (name) => {
 const C = { postcode: col("postcode"), locality: col("locality"), state: col("state"), type: col("type"),
   lat: col("Lat_precise"), lng: col("Long_precise") };
 
-const seen = new Set();
+// mail-handling facilities listed as localities: "PERTH GPO", "DARWIN MC", "PERTH BC", "OSBORNE PARK DC", "CITY DELIVERY CENTRE"
+const FACILITY = /\s(GPO|MC|BC|DC|PO|LPO|CPA|MSC|MILPO)$|\b(DELIVERY|MAIL) CENTRE$/;
+// for blank-type rows only (delivery areas keep their labels): PO-box postcode blocks, and bases/campuses, not suburbs
+const PO_BOX = (p) => (p >= 1000 && p < 2000) || p >= 8000 || (p >= 5800 && p < 6000) || (p >= 6800 && p < 7000) || (p >= 7800 && p < 8000);
+const INSTITUTION = /\b(FORCES|HMAS|MILITARY|NAVAL|BARRACKS|UNIVERSITY)\b|^ANU$/;
+
+const seen = new Set(), names = new Set();
 const byState = Object.fromEntries(STATES.map((s) => [s, []]));
 let skipped = 0;
-for (const r of rows) {
-  if (r.length !== header.length || r[C.type] !== "Delivery Area") continue;
+// a blank type marks some real places (DARWIN CITY 0800, HOWARD SPRINGS 0835) but also PO box postcodes (DARWIN 0801):
+// delivery areas first, then a blank-type place only if its name isn't listed yet, at its lowest postcode
+const delivery = rows.filter((r) => r[C.type] === "Delivery Area");
+const blank = rows.filter((r) => r[C.type] === "").sort((a, b) => a[C.postcode].localeCompare(b[C.postcode]));
+for (const r of [...delivery, ...blank]) {
+  if (r.length !== header.length) continue;
   const raw = r[C.locality].replace(/[‘’]/g, "'").trim();
   const state = r[C.state], postcode = r[C.postcode];
   const lat = Number(r[C.lat]), lng = Number(r[C.lng]);
   const ok =
     // upper case only: rejects merged junk like "Glen InnesLAMBTON"; no 4-digit runs: rejects "DEEP CREEK NSW 2460 CORRYONG"
-    /^[A-Z][A-Z0-9 '\-.()]{0,59}$/.test(raw) && !/\d{4}/.test(raw) &&
-    STATES.includes(state) && /^\d{4}$/.test(postcode) &&
+    /^[A-Z][A-Z0-9 '\-.()]{0,59}$/.test(raw) && !/\d{4}/.test(raw) && !FACILITY.test(raw) &&
+    STATES.includes(state) && /^\d{4}$/.test(postcode) && postcode !== "9999" && // 9999: Santa's "North Pole"
+    (r[C.type] !== "" || (!PO_BOX(Number(postcode)) && !INSTITUTION.test(raw))) &&
     // mainland plus external territories (Cocos 96.8°E to Norfolk 168°E), and never 0,0
     r[C.lat] !== "" && r[C.lng] !== "" && lat >= -55 && lat <= -9 && lng >= 96 && lng <= 169;
   if (!ok) { skipped++; continue; }
   const name = titleCase(raw);
-  const key = `${name}|${state}|${postcode}`.toLowerCase();
-  if (seen.has(key)) continue;
+  const key = `${name}|${state}|${postcode}`.toLowerCase(), nameKey = `${name}|${state}`.toLowerCase();
+  if (seen.has(key) || (r[C.type] === "" && names.has(nameKey))) continue;
   seen.add(key);
+  names.add(nameKey);
   byState[state].push(`${name}|${postcode}|${lat.toFixed(4)}|${lng.toFixed(4)}`);
 }
 
