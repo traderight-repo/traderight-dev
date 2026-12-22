@@ -1,9 +1,11 @@
 # Open beta: remaining tasks
 
+> Live tracker: `docs/backlog.md` (bugs, open tasks, owner actions). This file is the original plan list.
+
 Goal: anyone in Australia can sign up and use TradeRight. This list comes from Step 3 of
 `docs/open-beta.plan.md`.
 
-Already built on branch `open-signup` (done, pending merge to main):
+Already built on branch `open-signup` (merged to main):
 - [x] Open sign-up: no invite code needed (`lib/auth.ts`, `app/register/`).
 - [x] Waitlist removed from register and admin (`app/register/`, `lib/invites.ts`, `app/admin/invites/`).
 
@@ -13,7 +15,7 @@ Already built on branch `open-signup` (done, pending merge to main):
 ## 1. Blockers you own (no code)
 - [ ] **Top blocker: verify the domain.** Add DNS records (SPF, DKIM, DMARC) for `mail.traderight.io` on
   `traderight.io`, verify it in Resend, then set `EMAIL_FROM`. Optional: `app.traderight.io`, then update
-  `BETTER_AUTH_URL`.
+  `BETTER_AUTH_URL`. **`mail.traderight.io` verified in Resend 2026-12-22; `EMAIL_FROM` still to set.**
 - [ ] Once the domain is verified, move the test accounts from `delivered+seller@resend.dev` and
   `delivered+buyer@resend.dev` to `mytraderight+seller@gmail.com` and `mytraderight+buyer@gmail.com`. Update
   `~/traderight-test-logins.txt`.
@@ -23,7 +25,7 @@ Already built on branch `open-signup` (done, pending merge to main):
   (`lib/terms.ts`).
 - [ ] Decide how admins check licences in each state: WA, NSW, Vic, Qld, SA, Tas, ACT and NT registers.
 - [ ] Add more admins for a national queue (48h target).
-- [ ] Vercel settings: `CRON_SECRET`; `NEXT_PUBLIC_SENTRY_DSN` plus an alert; turn on Neon point-in-time restore.
+- [ ] Vercel settings: `CRON_SECRET` (set 2026-12-22, live at next deploy); `NEXT_PUBLIC_SENTRY_DSN` plus an alert; turn on Neon point-in-time restore.
 - [ ] Choose paid plan sizes: Resend, Pusher, Neon, Vercel.
 - [ ] Clean up test data before opening: delete the test accounts, the "solo test" invite codes and
   `~/traderight-test-logins.txt`.
@@ -38,8 +40,9 @@ Already built on branch `open-signup` (done, pending merge to main):
 ## 3. Code: Australia-wide (M6, biggest job)
 - [x] Suburbs: all Australian localities (suburb, state, postcode, centroid), searched on the server. Replaces the
   Perth list (`lib/suburbs.ts`).
-- [x] Drop the Perth `HOME_REGIONS` (`lib/member.ts:4`) and group by state in metrics and admin (`lib/metrics.ts`,
+- [ ] Drop the Perth `HOME_REGIONS` (`lib/member.ts:4`) and group by state in metrics and admin (`lib/metrics.ts`,
   `app/admin/page.tsx`, `app/admin/users/[id]/page.tsx`). The nearby search is already distance-based.
+  (Not actually done: metrics still not grouped by state; fix in progress on `fix-admin`.)
 - [x] Licence state from the suburb; per-state licence-number formats (done as a loose national rule; per-state formats still unconfirmed) (`lib/member.ts:37,42`).
 - [x] Time zones: `perthToday` (`lib/admin.ts:87`) → the member's state time zone, or one documented national zone. (Kept Perth on purpose: the latest zone, so nothing expires early.)
 - [x] Copy: remove "Perth pilot" and "WA only" wording from pages (`app/`) and Resend templates
