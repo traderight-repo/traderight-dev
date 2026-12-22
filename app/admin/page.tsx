@@ -28,9 +28,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const [{ noExpiry }] = await db.select({ noExpiry: sql`count(*)`.mapWith(Number) }).from(user)
     .where(and(eq(user.verificationStatus, "verified"), isNull(user.licenceExpiresAt), notLike(user.email, "%@traderight.test")));
   // lookup reaches members outside the queue (e.g. verified ones to suspend, suspended ones to restore)
+  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`; // % and _ are literal in a search; \ is Postgres' default LIKE escape
   const found = q
     ? await db.select({ id: user.id, name: user.name, email: user.email, status: user.verificationStatus }).from(user)
-        .where(or(ilike(user.email, `%${q}%`), ilike(user.name, `%${q}%`), eq(user.licenceNumber, q.toUpperCase())))
+        .where(or(ilike(user.email, like), ilike(user.name, like), eq(user.licenceNumber, q.toUpperCase())))
         .limit(20)
     : [];
 
