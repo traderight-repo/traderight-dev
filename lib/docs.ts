@@ -2,7 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // Repo files only reach the Vercel bundle through outputFileTracingIncludes["/docs"] in next.config.ts.
+// The ignore comments stop Turbopack tracing the whole project because of these dynamic paths.
 const ROOT = process.cwd();
+const abs = (root: string, f: string) => path.join(/*turbopackIgnore: true*/ root, f);
+const read = (root: string, f: string) => readFileSync(/*turbopackIgnore: true*/ abs(root, f), "utf8");
 const ROOT_FILES = ["README.md", "AGENTS.md", "CLAUDE.md"];
 export const KEY_DOCS = ["docs/backlog.md", "docs/open-beta-tasks.md", "docs/pilot-runbook.md"];
 
@@ -10,10 +13,10 @@ export type DocEntry = { file: string; title: string; description: string };
 
 /** Every .md file /docs may serve, as repo-relative paths. This list is the allow-list. */
 export function listDocFiles(root = ROOT): string[] {
-  const inDocs = (readdirSync(path.join(root, "docs"), { recursive: true }) as string[])
+  const inDocs = (readdirSync(/*turbopackIgnore: true*/ abs(root, "docs"), { recursive: true }) as string[])
     .map((f) => `docs/${f.split(path.sep).join("/")}`)
     .filter((f) => f.endsWith(".md"));
-  const atRoot = ROOT_FILES.filter((f) => readdirSync(root).includes(f));
+  const atRoot = ROOT_FILES.filter((f) => readdirSync(/*turbopackIgnore: true*/ root).includes(f));
   return [...inDocs, ...atRoot].sort();
 }
 
@@ -29,7 +32,7 @@ export function describe(file: string, text: string): DocEntry {
 
 /** Reads a file only if it is on the allow-list, so `f` can never escape the repo. */
 export function readDoc(file: string, root = ROOT): string | null {
-  return listDocFiles(root).includes(file) ? readFileSync(path.join(root, file), "utf8") : null;
+  return listDocFiles(root).includes(file) ? read(root, file) : null;
 }
 
 const group = (f: string) =>
@@ -42,7 +45,7 @@ export function docIndex(root = ROOT): [string, DocEntry[]][] {
   const groups = new Map<string, DocEntry[]>();
   for (const f of ordered) {
     const g = group(f);
-    groups.set(g, [...(groups.get(g) ?? []), describe(f, readFileSync(path.join(root, f), "utf8"))]);
+    groups.set(g, [...(groups.get(g) ?? []), describe(f, read(root, f))]);
   }
   return ["Key docs", "Reference", "Plans and specs (history)", "Repo"].flatMap((g) => (groups.has(g) ? [[g, groups.get(g)!] as [string, DocEntry[]]] : []));
 }
