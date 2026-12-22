@@ -29,8 +29,9 @@ function FitRadius({ lat, lng, radiusKm }: { lat: number; lng: number; radiusKm:
 
 export default function LeafletMap({ home, radiusKm, pins }: MapProps) {
   const center: [number, number] = [home.lat, home.lng];
+  // on phones one finger scrolls the page (pinch still pans/zooms the map), so the map can't trap scrolling
   return (
-    <MapContainer center={center} zoom={11} scrollWheelZoom={false} className="size-full">
+    <MapContainer center={center} zoom={11} scrollWheelZoom={false} dragging={!L.Browser.mobile} className="size-full">
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
