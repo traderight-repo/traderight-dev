@@ -10,6 +10,7 @@ import { closeRequestAction, reopenRequestAction } from "./actions";
 import { ConfirmButton } from "./confirm-button";
 import { OfferForm } from "./offer-form";
 
+export const metadata = { title: "Request · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
 type Offer = NonNullable<Awaited<ReturnType<typeof getRequestForViewer>>>["offers"][number];

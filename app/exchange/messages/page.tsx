@@ -4,6 +4,7 @@ import { formatPrice, listThreads } from "@/lib/exchange";
 import { Card } from "../../ui";
 import { LocalTime } from "../../ui/local-time";
 
+export const metadata = { title: "Messages · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
 const CHIP: Record<string, [string, string]> = {

@@ -6,6 +6,7 @@ import { ago, CategoryChips, feedParams, plural } from "./feed";
 import { RadiusControl } from "./radius";
 import { SuburbPrompt } from "./suburb-form";
 
+export const metadata = { title: "Discover · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
 export default async function DiscoverPage({ searchParams }: PageProps<"/exchange">) {

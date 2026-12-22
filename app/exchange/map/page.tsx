@@ -6,6 +6,7 @@ import { RadiusControl } from "../radius";
 import { SuburbPrompt } from "../suburb-form";
 import { MapView, type Pin } from "./map-view";
 
+export const metadata = { title: "Map · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
 export default async function MapPage({ searchParams }: PageProps<"/exchange/map">) {

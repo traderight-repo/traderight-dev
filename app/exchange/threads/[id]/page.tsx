@@ -10,6 +10,7 @@ import { Chat } from "./chat";
 import { Completion } from "./completion";
 import { ReviewForm } from "./review-form";
 
+export const metadata = { title: "Conversation · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
 const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
