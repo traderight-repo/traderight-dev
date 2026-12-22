@@ -74,7 +74,7 @@ export function Chat({ offerId, userId, otherName, initial, readOnly }: {
   return (
     <>
       <div ref={logRef} role="log" aria-live="polite" aria-label={`Conversation with ${otherName}`}
-        className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-card px-4 py-4.5">
+        className="flex max-h-[min(55dvh,520px)] flex-col gap-2.5 overflow-y-auto bg-card px-4 py-4.5">
         <p className="max-w-[90%] self-center rounded-lg bg-line px-3 py-1.5 text-center font-mono text-[11px] text-muted">
           Offer accepted. Share the exact pickup point here. Payment is between you and the other member.
         </p>

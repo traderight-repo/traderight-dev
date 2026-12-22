@@ -54,7 +54,7 @@ export default async function ThreadPage({ params }: PageProps<"/exchange/thread
         {status === "completed" && reviews && <ReviewCard state={reviews} offerId={offer.id} name={name} />}
       </section>
 
-      <div className="flex h-[calc(100dvh-15rem)] max-h-[640px] min-h-[420px] flex-col overflow-hidden rounded-card border border-line bg-white md:h-[calc(100dvh-14rem)]">
+      <div className="flex flex-col overflow-hidden rounded-card border border-line bg-white">
         <header className="flex items-center gap-3 border-b border-line px-4 py-3.5">
           <span aria-hidden className="flex size-[38px] flex-none items-center justify-center rounded-lg bg-navy text-[13px] font-extrabold text-white">
             {name.slice(0, 1).toUpperCase()}
