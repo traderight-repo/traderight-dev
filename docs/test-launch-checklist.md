@@ -1,5 +1,7 @@
 # Test launch checklist (before traderight.io)
 
+> Partly superseded: `mail.traderight.io` is verified in Resend (2026-12-22), so the test-sender steps no longer apply once `EMAIL_FROM` is set. Open work: `docs/backlog.md`.
+
 Goal: run the whole app end to end on the Vercel URL, every email included, before we own the domain.
 
 **Email without a domain.** `EMAIL_FROM` stays on Resend's test sender (`…@resend.dev`). That sender delivers real

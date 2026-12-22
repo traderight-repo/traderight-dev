@@ -30,6 +30,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
             </Link>
             <Link href="/admin/invites" className={navLink}>Invites</Link>
             <Link href="/admin/metrics" className={navLink}>Metrics</Link>
+            <Link href="/docs" className={navLink}>Docs</Link>
           </nav>
           <SignOut />
         </div>

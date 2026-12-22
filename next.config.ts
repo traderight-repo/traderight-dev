@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
       ],
     }];
   },
+  // /docs reads markdown with fs at request time; ship those files in its serverless bundle
+  outputFileTracingIncludes: { "/docs": ["./docs/**/*.md", "./*.md"] },
   turbopack: {
     rules: {
       "*.css": {
