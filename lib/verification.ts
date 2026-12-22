@@ -2,16 +2,14 @@ import { and, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { licenceSubmission, user } from "@/db/schema";
 import { deleteLicence, imageType, putLicence } from "@/lib/storage";
-
-// shortcut: 4 MB keeps uploads under Vercel's 4.5 MB function body limit; switch to client-side Blob uploads if members hit it
-export const MAX_LICENCE_BYTES = 4 * 1024 * 1024;
+import { LICENCE_TOO_BIG, MAX_LICENCE_BYTES } from "@/lib/shrink-image";
 
 /** Upload (or replace) a member's licence photo. Returns an error message, or null on success. */
 export async function submitLicence(userId: string, file: File): Promise<string | null> {
   const [member] = await db.select({ status: user.verificationStatus }).from(user).where(eq(user.id, userId));
   if (!member || !["pending", "declined"].includes(member.status)) return "Your account can't submit a licence right now.";
   if (!file.size) return "Choose a photo of your licence.";
-  if (file.size > MAX_LICENCE_BYTES) return "That photo is over 4 MB. Try a smaller photo or a screenshot.";
+  if (file.size > MAX_LICENCE_BYTES) return LICENCE_TOO_BIG;
 
   const bytes = await file.arrayBuffer();
   const type = imageType(new Uint8Array(bytes));

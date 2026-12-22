@@ -1,4 +1,8 @@
-// Browser-only: uses createImageBitmap, canvas and File. Import from client components only.
+// shrink() is browser-only (createImageBitmap, canvas); the constants are shared with the server.
+
+// shortcut: 4 MB keeps uploads under Vercel's 4.5 MB function body limit; switch to client-side Blob uploads if members hit it
+export const MAX_LICENCE_BYTES = 4 * 1024 * 1024;
+export const LICENCE_TOO_BIG = "That photo is over 4 MB. Try a smaller photo or a screenshot.";
 
 // 2000px keeps licence text legible for admins while bringing phone photos well under the 4 MB server cap
 export const MAX_EDGE = 2000;
