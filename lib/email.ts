@@ -2,11 +2,16 @@ import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ENTITIES[c]);
+
 /**
  * Send a published Resend template (copy lives in Resend, not here). Throws after retries.
  * idempotencyKey makes retries safe: Resend sends at most one email per key within 24h.
  */
-export async function sendTemplate(to: string, template: string, variables: Record<string, string>, idempotencyKey: string) {
+export async function sendTemplate(to: string, template: string, vars: Record<string, string>, idempotencyKey: string) {
+  // templates insert variables as raw HTML; member-written names/requests/reasons must not become markup
+  const variables = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, escapeHtml(v)]));
   for (let attempt = 1; ; attempt++) {
     const { data, error } = await resend.emails.send(
       { from: process.env.EMAIL_FROM!, to, template: { id: template, variables } },

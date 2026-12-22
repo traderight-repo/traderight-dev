@@ -77,3 +77,10 @@ test("a failed exchange email is logged, never thrown", async () => {
   expect(log).toHaveBeenCalled();
   log.mockRestore();
 });
+
+test("member-written values are HTML-escaped before they reach the template", async () => {
+  await sendExchangeEmail("offer-closed", { ...member, name: "<b>Bob</b>" }, { REQUEST: `"x" & 'y' <img src=x>` }, "k");
+  expect(send.mock.calls[0][0].template.variables).toEqual({
+    NAME: "&lt;b&gt;Bob&lt;/b&gt;", REQUEST: "&quot;x&quot; &amp; &#39;y&#39; &lt;img src=x&gt;",
+  });
+});
