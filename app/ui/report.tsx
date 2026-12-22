@@ -19,7 +19,7 @@ export function Report({ type, id, what, label = "Report" }: { type: ReportTarge
   return (
     <>
       <button type="button" onClick={() => dialog.current?.showModal()} aria-label={label === "Report" ? `Report ${what}` : undefined}
-        className="text-xs font-semibold text-muted underline underline-offset-2 hover:text-navy">
+        className="inline-flex min-h-11 items-center text-xs font-semibold text-muted underline underline-offset-2 hover:text-navy">
         {label}
       </button>
       <dialog

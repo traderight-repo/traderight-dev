@@ -47,9 +47,9 @@ export function RegisterForm({ inviteCode }: { inviteCode: string }) {
       </Field>
       <input type="hidden" name="inviteCode" value={inviteCode} />
       <div className="flex flex-col gap-1.5">
-        <label className="flex items-start gap-3 text-sm">
+        <label className="flex items-start gap-3 py-2 text-sm">
           <input
-            type="checkbox" name="terms" required className="mt-0.5 size-5 accent-amber"
+            type="checkbox" name="terms" required className="mt-0.5 size-6 flex-none accent-amber"
             aria-invalid={!!errors.terms} aria-describedby="terms-error"
           />
           <span>

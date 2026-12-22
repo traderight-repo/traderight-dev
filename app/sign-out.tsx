@@ -8,7 +8,7 @@ export function SignOut() {
   return (
     <button
       type="button"
-      className="text-sm whitespace-nowrap underline"
+      className="inline-flex min-h-11 items-center px-1 text-sm whitespace-nowrap underline"
       onClick={async () => {
         await authClient.signOut();
         router.replace("/sign-in");

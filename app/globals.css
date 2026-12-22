@@ -59,3 +59,10 @@
     @apply text-red-300;
   }
 }
+
+/* Leaflet's +/- are 30px on touch screens; 44px tap targets for phones */
+.leaflet-touch .leaflet-bar.leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}

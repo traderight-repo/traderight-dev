@@ -18,7 +18,7 @@ export function CategoryChips({ path, r, c }: { path: string; r: number; c?: Cat
       <Link
         key={label} href={`${path}?${new URLSearchParams({ r: String(r), ...(value && { c: value }) })}`} scroll={false}
         aria-current={current ? "page" : undefined}
-        className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold capitalize ${current ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:border-navy"}`}
+        className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-1.5 text-[13px] md:min-h-0 font-semibold capitalize ${current ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:border-navy"}`}
       >
         {label}
       </Link>

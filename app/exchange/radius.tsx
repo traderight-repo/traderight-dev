@@ -18,11 +18,11 @@ export function RadiusControl({ path, r, c }: { path: string; r: number; c?: str
   }, [value, r, c, path, router]);
 
   return (
-    <label className="flex items-center gap-3 rounded-card border border-line bg-white px-4 py-2.5">
+    <label className="flex items-center gap-3 rounded-card border border-line bg-white px-4">
       <span className="font-mono text-[11px] tracking-[1px] text-muted uppercase">Radius</span>
       <input
         type="range" min={1} max={50} value={value} onChange={(e) => setValue(Number(e.target.value))}
-        aria-valuetext={`${value} km`} className="w-32 accent-navy"
+        aria-valuetext={`${value} km`} className="h-11 w-32 accent-navy"
       />
       <span className="min-w-[52px] text-right font-mono text-[13px] font-semibold">{value} km</span>
     </label>
