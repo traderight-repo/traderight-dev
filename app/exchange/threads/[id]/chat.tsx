@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { LocalTime } from "../../../ui/local-time";
 import { sendChatMessage } from "./actions";
 
 type Msg = { id: string; senderId: string; body: string; createdAt: Date | string; pending?: boolean };
@@ -10,10 +11,7 @@ const KEY = process.env.NEXT_PUBLIC_PUSHER_KEY;
 const CLUSTER = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
 const POLL_MS = 5000;
 
-// fixed zone so the server render and the browser agree
-const time = new Intl.DateTimeFormat("en-AU", {
-  timeZone: "Australia/Perth", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
-});
+const TIME: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" };
 
 export function Chat({ offerId, userId, otherName, initial, readOnly }: {
   offerId: string; userId: string; otherName: string; initial: Msg[]; readOnly?: string;
@@ -90,7 +88,7 @@ export function Chat({ offerId, userId, otherName, initial, readOnly }: {
               </p>
               <p className="mt-0.5 font-mono text-[11px] text-muted">
                 <span className="sr-only">{mine ? "You" : otherName}, </span>
-                {m.pending ? "Sending…" : time.format(new Date(m.createdAt))}
+                {m.pending ? "Sending…" : <LocalTime date={m.createdAt} options={TIME} />}
               </p>
             </div>
           );

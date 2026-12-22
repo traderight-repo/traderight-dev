@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireLanding } from "@/lib/access";
-import { perthTime } from "@/lib/admin";
 import { formatPrice, listThreads } from "@/lib/exchange";
 import { Card } from "../../ui";
+import { LocalTime } from "../../ui/local-time";
 
 export const instant = false; // per-request session check; no useful static shell
 
@@ -35,7 +35,7 @@ export default async function MessagesPage() {
                 <span className="min-w-0 flex-1">
                   <span className="flex justify-between gap-2">
                     <span className="truncate text-[15px] font-bold">{t.otherFirstName}</span>
-                    <span className="flex-none text-xs text-muted">{perthTime(t.lastMessageAt ?? t.acceptedAt ?? new Date())}</span>
+                    <span className="flex-none text-xs text-muted"><LocalTime date={t.lastMessageAt ?? t.acceptedAt ?? new Date()} options={{ dateStyle: "medium", timeStyle: "short" }} /></span>
                   </span>
                   <span className="my-0.5 block truncate font-mono text-xs text-navy">
                     {formatPrice(t.priceCents)} · {t.description}

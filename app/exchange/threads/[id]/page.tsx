@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireLanding } from "@/lib/access";
 import { canSendInThread, formatPrice, threadFor } from "@/lib/exchange";
 import { reviewStateFor } from "@/lib/reviews";
+import { LocalTime } from "../../../ui/local-time";
 import { Report } from "../../../ui/report";
 import { Stars } from "../../member-stats";
 import { Chat } from "./chat";
@@ -11,7 +12,7 @@ import { ReviewForm } from "./review-form";
 
 export const instant = false; // per-request session check; no useful static shell
 
-const day = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Perth", day: "numeric", month: "short" });
+const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
 
 export default async function ThreadPage({ params }: PageProps<"/exchange/threads/[id]">) {
   const user = await requireLanding("/exchange");
@@ -41,12 +42,12 @@ export default async function ThreadPage({ params }: PageProps<"/exchange/thread
           </>
         )}
         {status === "completed" && (
-          <p className="text-sm font-bold text-ok">✓ Completed {thread.completedAt && day.format(thread.completedAt)}</p>
+          <p className="text-sm font-bold text-ok">✓ Completed {thread.completedAt && <LocalTime date={thread.completedAt} options={DAY} />}</p>
         )}
         {status === "cancelled" && (
           <p className="text-sm">
             <span className="font-bold">Didn&apos;t go ahead</span> — {thread.cancelledByMe ? "you" : name}
-            {thread.cancelledAt && `, ${day.format(thread.cancelledAt)}`}
+            {thread.cancelledAt && <>, <LocalTime date={thread.cancelledAt} options={DAY} /></>}
             {thread.cancelReason && <>: <q>{thread.cancelReason}</q></>}
           </p>
         )}
@@ -83,7 +84,7 @@ type ReviewState = NonNullable<Awaited<ReturnType<typeof reviewStateFor>>>;
 
 function ReviewCard({ state, offerId, name }: { state: ReviewState; offerId: string; name: string }) {
   const { mine, theirs, canReview, revealsAt } = state;
-  const until = revealsAt ? day.format(revealsAt) : "";
+  const until = revealsAt ? <LocalTime date={revealsAt} options={DAY} /> : "";
   return (
     <div className="border-t border-line pt-3">
       <h2 className="mb-2 font-mono text-xs tracking-[1.5px] text-muted uppercase">Reviews</h2>
