@@ -11,12 +11,16 @@ import { saveSuburb, type SuburbState } from "./suburb-actions";
 export function SuburbInput({ id, defaultValue, error }: { id: string; defaultValue?: string; error?: string }) {
   const [options, setOptions] = useState<string[]>([]);
   const latest = useRef("");
-  const search = async (q: string) => {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const search = (q: string) => {
     latest.current = q;
+    clearTimeout(timer.current); // one lookup once typing pauses, not one per keystroke
     if (q.trim().length < 2) return setOptions([]);
-    const res = await fetch(`/api/suburbs?q=${encodeURIComponent(q)}`).catch(() => null);
-    const labels = res?.ok ? ((await res.json()) as string[]) : [];
-    if (latest.current === q) setOptions(labels); // drop replies that arrive after a newer keystroke
+    timer.current = setTimeout(async () => {
+      const res = await fetch(`/api/suburbs?q=${encodeURIComponent(q)}`).catch(() => null);
+      const labels = res?.ok ? ((await res.json()) as string[]) : [];
+      if (latest.current === q) setOptions(labels); // drop replies that arrive after a newer keystroke
+    }, 200);
   };
   return (
     <>

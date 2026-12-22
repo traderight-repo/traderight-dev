@@ -81,9 +81,10 @@ export function AppChrome({ suburb, children }: { suburb?: string; children: Rea
           </Link>
           <div className="flex min-w-0 items-center gap-3">
             {suburb && (
-              <span className="flex min-w-0 items-center gap-1.5 rounded-full border border-[#2a3a60] bg-navy-deep px-3 py-2 text-[13px]">
+              <Link href="/exchange/profile#homeSuburb" aria-label={`Home suburb ${suburb}, change`}
+                className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border border-[#2a3a60] bg-navy-deep px-3 text-[13px] hover:border-amber">
                 <span aria-hidden className="text-amber">◎</span> <span className="truncate">{suburb}</span>
-              </span>
+              </Link>
             )}
             <SignOut />
           </div>
