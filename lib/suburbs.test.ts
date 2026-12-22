@@ -38,6 +38,7 @@ test("search returns up to 10 labels by name or postcode prefix", () => {
   expect(byName.length).toBeLessThanOrEqual(10);
   expect(byName).toContain("Richmond VIC 3121");
   expect(searchSuburbs("Richmond vic")).toEqual(["Richmond VIC 3121"]);
+  expect(searchSuburbs("St. Kilda")).toContain("St Kilda VIC 3182");
   expect(searchSuburbs("6050")).toContain("Mount Lawley WA 6050");
   expect(searchSuburbs("r")).toEqual([]);
   expect(searchSuburbs("zzzz")).toEqual([]);

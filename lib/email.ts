@@ -10,8 +10,9 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ENTITIES[c]);
  * idempotencyKey makes retries safe: Resend sends at most one email per key within 24h.
  */
 export async function sendTemplate(to: string, template: string, vars: Record<string, string>, idempotencyKey: string) {
-  // templates insert variables as raw HTML; member-written names/requests/reasons must not become markup
-  const variables = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, escapeHtml(v)]));
+  // templates insert variables as raw HTML; member-written names/requests/reasons must not become markup.
+  // *_URL values are built by the app, and escaping them would show "&amp;" in plain-text versions.
+  const variables = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, k.endsWith("_URL") ? v : escapeHtml(v)]));
   for (let attempt = 1; ; attempt++) {
     const { data, error } = await resend.emails.send(
       { from: process.env.EMAIL_FROM!, to, template: { id: template, variables } },

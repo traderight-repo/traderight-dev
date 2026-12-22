@@ -5,7 +5,7 @@ vi.unmock("@/lib/email");
 const send = vi.hoisted(() => vi.fn());
 vi.mock("resend", () => ({ Resend: class { emails = { send }; } }));
 
-const { sendStatusEmail, sendExchangeEmail } = await import("@/lib/email");
+const { sendStatusEmail, sendExchangeEmail, sendTemplate } = await import("@/lib/email");
 const member = { id: "u1", email: "sparky@traderight.test", name: "Test Sparky" };
 const at = new Date("2026-12-01T00:00:00Z");
 
@@ -83,4 +83,9 @@ test("member-written values are HTML-escaped before they reach the template", as
   expect(send.mock.calls[0][0].template.variables).toEqual({
     NAME: "&lt;b&gt;Bob&lt;/b&gt;", REQUEST: "&quot;x&quot; &amp; &#39;y&#39; &lt;img src=x&gt;",
   });
+});
+
+test("app-built *_URL values are not escaped", async () => {
+  await sendTemplate("a@b.test", "t", { RESET_URL: "https://x.test/r?token=1&a=b", NAME: "A&B" }, "k");
+  expect(send.mock.calls[0][0].template.variables).toEqual({ RESET_URL: "https://x.test/r?token=1&a=b", NAME: "A&amp;B" });
 });

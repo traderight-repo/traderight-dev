@@ -32,10 +32,10 @@ export function findSuburb(label: unknown): Suburb | undefined {
 
 /** Up to `limit` labels starting with the query ("richmond", "richmond vic") or whose postcode starts with it ("312"). */
 export function searchSuburbs(query: string, limit = 10): string[] {
-  const q = query.trim().replace(/\s+/g, " ").toLowerCase();
+  const q = query.trim().replace(/\./g, "").replace(/\s+/g, " ").toLowerCase(); // "St. Kilda" → "st kilda"
   if (q.length < 2) return [];
   const digits = /^\d+$/.test(q);
-  return SUBURBS.filter((s) => (digits ? s.postcode.startsWith(q) : s.label.toLowerCase().startsWith(q)))
+  return SUBURBS.filter((s) => (digits ? s.postcode.startsWith(q) : s.label.toLowerCase().replace(/\./g, "").startsWith(q)))
     .sort((a, b) => Number(a.name.toLowerCase() !== q) - Number(b.name.toLowerCase() !== q)) // "richmond": every Richmond before Richmond East
     .slice(0, limit)
     .map((s) => s.label);
