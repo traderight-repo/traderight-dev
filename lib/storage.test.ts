@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { put } from "@vercel/blob";
 import { putRequestPhoto, stripJpegMetadata } from "@/lib/storage";
 
-vi.mock("@vercel/blob", () => ({ put: vi.fn(async () => ({ url: "https://x.public.blob.vercel-storage.com/a.jpg" })), del: vi.fn() }));
+vi.mock("@vercel/blob", () => ({ put: vi.fn(async () => ({ url: "https://x.private.blob.vercel-storage.com/a.jpg" })), del: vi.fn() }));
 
 const seg = (marker: number, payload: string) => {
   const p = new TextEncoder().encode(payload);
@@ -36,6 +36,6 @@ test("putRequestPhoto uploads the stripped JPEG and refuses anything else", asyn
   expect(await putRequestPhoto("r1", jpeg.slice().buffer)).toMatch(/^https:/);
   const uploaded = vi.mocked(put).mock.calls[0][1] as Buffer;
   expect(uploaded.toString()).not.toContain("GPS");
-  expect(vi.mocked(put).mock.calls[0][2]).toMatchObject({ access: "public" });
+  expect(vi.mocked(put).mock.calls[0][2]).toMatchObject({ access: "private" });
   expect(await putRequestPhoto("r1", new TextEncoder().encode("\x89PNG\r\n\x1a\n").buffer as ArrayBuffer)).toBeNull();
 });

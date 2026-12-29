@@ -1,6 +1,7 @@
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { exchangeRequest, offer, review, user } from "@/db/schema";
+import { avatarSrc } from "@/lib/photos";
 import { isUniqueViolation, requireVerified } from "@/lib/exchange";
 
 // Blind reviews: each side's review stays hidden until the other has reviewed too, or the window closes.
@@ -85,7 +86,7 @@ type Rating = { average: number; count: number } | null;
  */
 export async function memberStats(memberId: string) {
   const [m] = await db.select({
-    id: user.id, firstName: sql<string>`split_part(${user.name}, ' ', 1)`, suburb: user.homeSuburb,
+    id: user.id, firstName: sql<string>`split_part(${user.name}, ' ', 1)`, suburb: user.homeSuburb, image: user.image,
     verified: sql<boolean>`${user.verificationStatus} = 'verified'`, memberSince: user.createdAt,
   }).from(user).where(eq(user.id, memberId));
   if (!m) return null;
@@ -103,15 +104,16 @@ export async function memberStats(memberId: string) {
     const r = ratings.find((x) => x.role === role);
     return r ? { average: r.average, count: r.count } : null;
   };
-  return { ...m, completed, asSeller: rating("seller"), asBuyer: rating("buyer") };
+  return { ...m, image: avatarSrc(m.id, m.image), completed, asSeller: rating("seller"), asBuyer: rating("buyer") };
 }
 
 /** Visible reviews of a member, newest first. `role` is the role the member was rated in. */
 export function memberReviews(memberId: string, limit = 10) {
   return db.select({
     id: review.id, stars: review.stars, comment: review.comment, role: review.revieweeRole, createdAt: review.createdAt,
-    reviewerFirstName: sql<string>`split_part(${user.name}, ' ', 1)`,
+    reviewerId: user.id, reviewerFirstName: sql<string>`split_part(${user.name}, ' ', 1)`, reviewerImage: user.image,
   }).from(review).innerJoin(user, eq(review.reviewerId, user.id))
     .where(and(eq(review.revieweeId, memberId), reviewVisible))
-    .orderBy(desc(review.createdAt)).limit(limit);
+    .orderBy(desc(review.createdAt)).limit(limit)
+    .then((rows) => rows.map(({ reviewerId, ...r }) => ({ ...r, reviewerImage: avatarSrc(reviewerId, r.reviewerImage) })));
 }
