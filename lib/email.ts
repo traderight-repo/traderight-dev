@@ -28,6 +28,13 @@ export async function sendTemplate(to: string, template: string, vars: Record<st
 
 export type MemberStatusEmail = "approved" | "declined" | "suspended" | "restored";
 
+// deep links in status emails; BETTER_AUTH_URL is the app's absolute base (also builds VERIFY_URL/RESET_URL)
+const STATUS_LINKS: Partial<Record<MemberStatusEmail, Record<string, string>>> = {
+  approved: { APP_URL: "/exchange" },
+  declined: { LICENCE_URL: "/licence" },
+  restored: { APP_URL: "/sign-in" },
+};
+
 const STATUS_TEMPLATES: Record<MemberStatusEmail, string> = {
   approved: "licence-approved",
   declined: "licence-declined",
@@ -48,6 +55,7 @@ export async function sendStatusEmail(
   at: Date = new Date(),
 ): Promise<void> {
   const variables: Record<string, string> = { NAME: user.name };
+  for (const [k, path] of Object.entries(STATUS_LINKS[status] ?? {})) variables[k] = `${process.env.BETTER_AUTH_URL}${path}`;
   // only these templates show a reason; an optional approve note stays internal
   if (reason && (status === "declined" || status === "suspended")) variables.REASON = reason;
   try {
@@ -60,13 +68,14 @@ export async function sendStatusEmail(
 
 export type ExchangeEmail =
   | "offer-received" | "offer-accepted" | "offer-closed" | "offer-reopened"
-  | "exchange-confirm-requested" | "exchange-completed" | "exchange-cancelled";
+  | "exchange-confirm-requested" | "exchange-completed" | "exchange-cancelled" | "new-message";
 
 /**
  * Exchange notifications; the template alias is `kind`. Never throws (an email failure must not undo an
  * accept). Callers pass offer-received {PRICE, REQUEST}, offer-accepted {REQUEST, BUYER}, offer-closed {REQUEST},
  * offer-reopened {REQUEST}, and exchange-confirm-requested / exchange-completed / exchange-cancelled {REQUEST, OTHER}
- * (OTHER = the other member's first name), with a key unique per event, e.g. `offer-received/${offerId}`.
+ * (OTHER = the other member's first name), and new-message {OTHER, REQUEST, MESSAGE}, with a key unique per event,
+ * e.g. `offer-received/${offerId}`. Every kind also gets REQUEST_URL or THREAD_URL (added by notify() in lib/notifications.ts).
  */
 export async function sendExchangeEmail(
   kind: ExchangeEmail,

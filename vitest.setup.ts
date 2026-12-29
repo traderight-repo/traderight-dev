@@ -11,4 +11,5 @@ vi.mock("@/lib/email", () => ({
 vi.mock("@/lib/realtime", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/realtime")>()),
   notifyThread: vi.fn(async () => {}),
+  notifyUser: vi.fn(async () => {}),
 }));

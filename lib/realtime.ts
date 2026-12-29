@@ -30,12 +30,29 @@ export async function notifyThread(
   }
 }
 
+export type NotificationEvent = { id: string; kind: string; title: string; href: string; createdAt: Date | string };
+
+/** Push a new (or refreshed) notification to `private-user-<id>`, event `notification`. Never throws: the row is already saved. */
+export async function notifyUser(userId: string, n: NotificationEvent): Promise<void> {
+  if (!pusher) return;
+  try {
+    await pusher.trigger(`private-user-${userId}`, "notification", n);
+  } catch (e) {
+    console.error("realtime user notify failed", userId, e);
+  }
+}
+
+/** The user id in `private-user-<id>`, or null for any other channel name. */
+export function userIdFromChannel(channel: string): string | null {
+  return /^private-user-([A-Za-z0-9_-]+)$/.exec(channel)?.[1] ?? null;
+}
+
 /** The offer id in `private-thread-<id>`, or null for any other channel name. */
 export function threadIdFromChannel(channel: string): string | null {
   return /^private-thread-([A-Za-z0-9_-]+)$/.exec(channel)?.[1] ?? null;
 }
 
-/** Pusher's auth response for a private channel. Check access to the thread before calling this. */
+/** Pusher's auth response for a private channel. Check access to the thread (or that it's the caller's own user channel) before calling this. */
 export function authorizeChannel(socketId: string, channel: string) {
   if (!pusher) throw new Error("realtime disabled: Pusher env vars not set");
   return pusher.authorizeChannel(socketId, channel);

@@ -22,14 +22,14 @@ test.each([
 ] as const)("%s sends the %s template", async (status, template) => {
   await sendStatusEmail(member, status, undefined, at);
   expect(send).toHaveBeenCalledWith(
-    expect.objectContaining({ to: member.email, template: { id: template, variables: { NAME: "Test Sparky" } } }),
+    expect.objectContaining({ to: member.email, template: { id: template, variables: expect.objectContaining({ NAME: "Test Sparky" }) } }),
     { idempotencyKey: `status/u1/${status}/${at.getTime()}` },
   );
 });
 
 test("decline passes the reason", async () => {
   await sendStatusEmail(member, "declined", "Photo is blurry", at);
-  expect(send.mock.calls[0][0].template.variables).toEqual({ NAME: "Test Sparky", REASON: "Photo is blurry" });
+  expect(send.mock.calls[0][0].template.variables).toEqual({ NAME: "Test Sparky", REASON: "Photo is blurry", LICENCE_URL: `${process.env.BETTER_AUTH_URL}/licence` });
 });
 
 test("same decision reuses the key; a later decision gets a new one", async () => {

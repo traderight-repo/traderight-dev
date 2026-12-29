@@ -11,7 +11,7 @@ const addDays = (date: string, days: number) => new Date(Date.parse(date) + days
 
 async function send(template: string, to: Lapsing, key: string) {
   try {
-    await sendTemplate(to.email, template, { NAME: to.name, EXPIRES: to.licence_expires_at }, key);
+    await sendTemplate(to.email, template, { NAME: to.name, EXPIRES: to.licence_expires_at, LICENCE_URL: `${process.env.BETTER_AUTH_URL}/licence` }, key);
   } catch (e) {
     console.error("licence expiry email failed", template, to.id, e); // never stops the run
   }

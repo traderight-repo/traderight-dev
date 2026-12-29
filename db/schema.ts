@@ -187,6 +187,11 @@ export const offer = pgTable(
     cancelledBy: text("cancelled_by"), // user id, no FK
     cancelReason: text("cancel_reason"),
     hiddenAt: timestamp("hidden_at"), // hidden by an admin
+    // an accepted offer is the chat thread: per-side read marker (unread, "Seen") and new-message email throttle
+    buyerLastReadAt: timestamp("buyer_last_read_at"),
+    sellerLastReadAt: timestamp("seller_last_read_at"),
+    buyerMessageEmailAt: timestamp("buyer_message_email_at"),
+    sellerMessageEmailAt: timestamp("seller_message_email_at"),
   },
   (t) => [
     // race guard: at most one live (accepted or completed) offer per request; a cancelled one lets the request reopen
@@ -284,4 +289,19 @@ export const feedback = pgTable(
     adminNote: text("admin_note"),
   },
   (t) => [index("feedback_doneAt_createdAt_idx").on(t.doneAt, t.createdAt), index("feedback_userId_createdAt_idx").on(t.userId, t.createdAt)],
+);
+
+// In-app notifications (the bell). kind uses the email template vocabulary plus "new-message", "licence-approved".
+export const notification = pgTable(
+  "notification",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    href: text("href").notNull(), // app path, e.g. /exchange/threads/<offerId>
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    readAt: timestamp("read_at"),
+  },
+  (t) => [index("notification_userId_readAt_createdAt_idx").on(t.userId, t.readAt, t.createdAt)],
 );
