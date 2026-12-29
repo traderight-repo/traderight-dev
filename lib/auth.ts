@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { after } from "next/server";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
@@ -23,21 +24,17 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     revokeSessionsOnPasswordReset: true,
-    // not awaited: an unknown email skips the send, so awaiting would leak which emails exist via timing
+    // runs via backgroundTasks below: an unknown email skips the send, so awaiting would leak which emails exist via timing
     sendResetPassword: async ({ user, url, token }) => {
-      sendTemplate(user.email, "reset-password", { NAME: user.name, RESET_URL: url }, `reset/${token}`)
-        .then((id) => console.info("reset email sent", id))
-        .catch((e) => console.error(e));
+      console.info("reset email sent", await sendTemplate(user.email, "reset-password", { NAME: user.name, RESET_URL: url }, `reset/${token}`));
     },
   },
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    // not awaited: never block or fail sign-up on the email send
+    // runs via backgroundTasks below: never block or fail sign-up on the email send
     sendVerificationEmail: async ({ user, url, token }) => {
-      sendTemplate(user.email, "verify-email", { NAME: user.name, VERIFY_URL: url }, `verify/${token.slice(-43)}`)
-        .then((id) => console.info("verify email sent", id))
-        .catch((e) => console.error(e));
+      console.info("verify email sent", await sendTemplate(user.email, "verify-email", { NAME: user.name, VERIFY_URL: url }, `verify/${token.slice(-43)}`));
     },
   },
   user: {
@@ -93,6 +90,19 @@ export const auth = betterAuth({
           const locked = SIGNUP_ONLY.filter((k) => k in u);
           if (locked.length) throw new APIError("BAD_REQUEST", { code: "FIELD_NOT_ALLOWED", message: `${locked.join(", ")} can't be changed here.` });
         },
+      },
+    },
+  },
+  // Vercel stops the function once the response is sent, so a bare unawaited promise can be dropped;
+  // after() keeps it alive. Outside a request (tests, scripts) after() throws; the promise is already running, so let it finish.
+  advanced: {
+    backgroundTasks: {
+      handler: (p) => {
+        try {
+          after(p);
+        } catch {
+          void p;
+        }
       },
     },
   },
