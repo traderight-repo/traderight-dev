@@ -8,16 +8,10 @@
 
 ## Your steps, in order
 
-1. **Sender address (Vercel).** The CLI requires your own confirmation for this:
-   ```sh
-   vercel env rm EMAIL_FROM production --confirm-name EMAIL_FROM
-   vercel env rm EMAIL_FROM preview --confirm-name EMAIL_FROM
-   printf 'TradeRight <noreply@mail.traderight.io>' | vercel env add EMAIL_FROM production
-   printf 'TradeRight <noreply@mail.traderight.io>' | vercel env add EMAIL_FROM preview
-   ```
-2. **Two decisions.**
-   - Email links fall back to `https://traderight-dev.vercel.app`. Is that the production URL? If not, ask Claude to update the templates.
-   - Should the account-suspended email's button go to `/suspended` instead of `/licence`?
+1. ✅ **Sender address (Vercel), done 2026-12-29.** `EMAIL_FROM=TradeRight <noreply@mail.traderight.io>` is set for Production and Preview. It takes effect on the next deploy.
+2. ✅ **Decisions.**
+   - Email button fallbacks stay on `https://traderight-dev.vercel.app` while the app lives there. `traderight.io` is the marketing site for now: `/exchange` and `/licence` return 404 on it. See "When the app moves to traderight.io" below.
+   - The account-suspended email's button stays on `/licence`.
 3. **Look at one email.** In the Resend dashboard, go to Emails and open the `delivered@resend.dev` sends (`new-message`, `offer-accepted`).
 4. **Push and preview.**
    ```sh
@@ -40,6 +34,12 @@
    - Send yourself a password reset, and check it comes from `mail.traderight.io`.
    - Then: register → post a request → offer from a second account → accept → chat → confirm.
    - Check the bell, the Messages badge, emails, avatars and request photos.
+
+## When the app moves to traderight.io
+1. Add the domain (or `app.traderight.io`) to the Vercel project `traderight-dev`, and add its DNS record.
+2. Set `BETTER_AUTH_URL` for production to the new origin. `appUrl()` in `lib/notifications.ts` builds every `*_URL` from it.
+3. With the Resend CLI, change the `*_URL` fallbacks in the 15 templates from `https://traderight-dev.vercel.app` to the new origin, then publish. The list is in `docs/email-templates.md`.
+4. Send a password reset and one exchange email to yourself, and click the buttons.
 
 ## Rollback
 - **Code:** revert the merge commit. The schema can stay, because it's additive.

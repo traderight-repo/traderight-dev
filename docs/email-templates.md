@@ -99,7 +99,7 @@ its `*_URL`; "Sign in to TradeRight" lines the button replaces were reworded, an
 "<label>: <url>". `verify-email`/`reset-password` kept their links; only the button style changed. The new subjects,
 preheaders and body lines in the rows below other than `new-message` are **not** published yet.
 
-`*_URL` fallbacks (the deployed code before E1/E2 sends no `*_URL`), origin `https://traderight-dev.vercel.app`:
+`*_URL` fallbacks (the deployed code before E1/E2 sends no `*_URL`), origin `https://traderight-dev.vercel.app` (the app's host until it moves to `traderight.io`; see "When the app moves to traderight.io" in [ship-ux-facebook-p0.md](ship-ux-facebook-p0.md)):
 `REQUEST_URL`/`THREAD_URL` `<origin>/exchange` (offer-*, exchange-*); `APP_URL` `<origin>/licence` (licence-approved,
 account-restored, account-suspended; account-suspended's code sends no URL, so it always uses the fallback);
 `LICENCE_URL` `<origin>/licence` (licence-*). `new-message`: `NAME` "there", `OTHER` "A member", `REQUEST` "your
