@@ -63,7 +63,7 @@ for (const m of members) {
     await page.goto("/sign-in");
     await page.getByLabel("Email").fill(m.email);
     await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Log in" }).click();
     await expect(page).toHaveURL(m.landing);
 
     for (const path of paths) {

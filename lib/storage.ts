@@ -54,17 +54,21 @@ function concat(parts: Uint8Array[]) {
 /**
  * Stores a request photo; returns its blob URL, or null if it isn't a JPEG. Only JPEG is accepted because
  * the client re-encodes to JPEG; metadata is stripped here too, since a client could skip that re-encode.
- * Goes to the separate public store (unguessable URL, loaded directly in <img>); licences stay in the private one.
+ * Goes to the private store like licences; pages load it through /api/photos (lib/photos.ts), never by blob URL.
  */
-export async function putRequestPhoto(requestId: string, bytes: ArrayBuffer): Promise<string | null> {
+export const putRequestPhoto = (requestId: string, bytes: ArrayBuffer) => putPrivateJpeg(`requests/${requestId}`, bytes);
+
+/** A member's profile photo, same rules and store as request photos. */
+export const putAvatar = (userId: string, bytes: ArrayBuffer) => putPrivateJpeg(`avatars/${userId}`, bytes);
+
+async function putPrivateJpeg(folder: string, bytes: ArrayBuffer): Promise<string | null> {
   const clean = imageType(new Uint8Array(bytes))?.ext === "jpg" ? stripJpegMetadata(new Uint8Array(bytes)) : null;
   if (!clean) return null;
-  const { url } = await put(`requests/${requestId}/${crypto.randomUUID()}.jpg`, Buffer.from(clean), {
-    access: "public",
-    contentType: "image/jpeg",
-    token: process.env.PUBLIC_BLOB_READ_WRITE_TOKEN,
-  });
+  const { url } = await put(`${folder}/${crypto.randomUUID()}.jpg`, Buffer.from(clean), { access: "private", contentType: "image/jpeg" });
   return url;
 }
 
-export const deleteRequestPhoto = (url: string) => del(url, { token: process.env.PUBLIC_BLOB_READ_WRITE_TOKEN });
+// rows written before photos went private still point at the public store (scripts/privatise-photos.mjs moves them)
+export const deleteRequestPhoto = (url: string) =>
+  del(url, new URL(url).hostname.includes(".public.") ? { token: process.env.PUBLIC_BLOB_READ_WRITE_TOKEN } : undefined);
+export const deleteAvatar = deleteRequestPhoto;

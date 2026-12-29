@@ -51,7 +51,7 @@ async function member(browser: Browser, baseURL: string, who: Who, i: number) {
 /** Buyer posts a request; returns its path. */
 async function post(buyer: Page, need: string) {
   await buyer.goto("/exchange/requests/new");
-  await buyer.getByLabel("parts").check({ force: true });
+  await buyer.locator("label", { hasText: /^parts$/ }).click(); // the radio itself is sr-only inside its chip
   await buyer.getByLabel("What do you need?").fill(need);
   await buyer.getByRole("button", { name: "Post request" }).click();
   await expect(buyer).toHaveURL(/\/exchange\/requests\/[0-9a-f-]{36}/); // a uuid: [\w-]+ already matches /requests/new
@@ -63,7 +63,6 @@ async function makeOffer(seller: Page, need: string, requestUrl: string, price: 
   await seller.goto("/exchange?r=50");
   await expect(seller.getByText(need)).toBeVisible();
   await seller.goto(requestUrl);
-  await seller.getByRole("button", { name: "Make an offer" }).first().click();
   await seller.getByLabel("Your price (AUD)").fill(price);
   await seller.getByLabel("What you're offering").fill(details);
   await seller.getByRole("button", { name: "Send offer" }).click();
@@ -103,7 +102,7 @@ test("post → two offers → accept → closed offer → chat → both confirm 
   await bea.reload();
   await expect(bea.getByText("Closed — the buyer chose another offer")).toBeVisible();
   await alfie.reload();
-  await expect(alfie.getByText("Your offer: $40 · Accepted")).toBeVisible();
+  await expect(alfie.getByText("Your offer · Accepted")).toBeVisible();
 
   // chat both ways (realtime when Pusher keys are set, otherwise the 5s refresh)
   await buyer.getByRole("link", { name: "Message Alfie" }).click();
@@ -132,17 +131,20 @@ test("post → two offers → accept → closed offer → chat → both confirm 
   await buyer.reload();
   await expect(buyer.getByText(/✓ Completed/)).toBeVisible();
 
-  // blind reviews: the buyer's stays hidden from Alfie until Alfie reviews too
+  // blind reviews (inside the collapsed status banner): the buyer's stays hidden from Alfie until Alfie reviews too
+  await buyer.getByText("Leave a review", { exact: true }).click();
   await buyer.getByRole("radio", { name: "5 stars" }).check({ force: true }); // sr-only input inside a star label
   await buyer.getByRole("button", { name: "Submit review" }).click();
   await expect(buyer.getByText("Hidden until Alfie reviews")).toBeVisible();
   await alfie.reload();
+  await alfie.getByText("Leave a review", { exact: true }).click();
   await expect(alfie.getByRole("button", { name: "Submit review" })).toBeVisible();
   await expect(alfie.getByText("Bryn's review of you")).toHaveCount(0);
   await alfie.getByRole("radio", { name: "4 stars" }).check({ force: true });
   await alfie.getByRole("button", { name: "Submit review" }).click();
   await expect(alfie.getByText("Bryn's review of you")).toBeVisible();
   await buyer.reload();
+  await buyer.locator("summary").getByText("Reviews", { exact: true }).click();
   await expect(buyer.getByText("Alfie's review of you")).toBeVisible();
 
   // Alfie's public profile counts the buyer's review as a seller rating only
@@ -182,5 +184,5 @@ test("didn't go ahead → buyer reopens → earlier offer pending again → acce
 
   await accept(buyer, `Bea RCBO ${run}`, "Bea");
   await bea.reload();
-  await expect(bea.getByText("Your offer: $55 · Accepted")).toBeVisible();
+  await expect(bea.getByText("Your offer · Accepted")).toBeVisible();
 });

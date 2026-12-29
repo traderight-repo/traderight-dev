@@ -2,10 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireLanding } from "@/lib/access";
 import { memberReviews, memberStats } from "@/lib/reviews";
-import { VerifiedBadge } from "../../../ui";
 import { Report } from "../../../ui/report";
-import { ago } from "../../feed";
-import { MemberStats, Stars } from "../../member-stats";
+import { MemberStats, ProfileHeader, ProfileTabs, ReviewList } from "../../member-stats";
 
 export const instant = false; // per-request session check; no useful static shell
 
@@ -19,46 +17,19 @@ export default async function MemberPage({ params }: PageProps<"/exchange/member
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center gap-5 rounded-[18px] bg-navy bg-stripes p-6 text-white">
-        <div aria-hidden className="flex size-[72px] items-center justify-center rounded-2xl bg-amber text-2xl font-black text-navy">
-          {stats.firstName.charAt(0).toUpperCase()}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold">{stats.firstName}{me && " (you)"}</h1>
-            {stats.verified && <VerifiedBadge />}
-          </div>
-          {stats.suburb && <p className="mt-1 text-sm text-navy-muted"><span aria-hidden className="text-amber">◎</span> {stats.suburb}</p>}
-        </div>
-      </div>
-
-      <MemberStats stats={stats} />
-
-      <section aria-labelledby="reviews-title">
-        <h2 id="reviews-title" className="mb-3 font-mono text-xs tracking-[1.5px] text-muted uppercase">Reviews ({reviews.length})</h2>
-        {reviews.length === 0 ? (
-          <p className="text-sm text-muted">No reviews yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {reviews.map((r) => (
-              <li key={r.id} className="rounded-card border border-line bg-white px-4 py-3.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Stars n={r.stars} />
-                  <span className="font-mono text-[11px] text-muted">As {r.role} · {ago(r.createdAt)}</span>
-                </div>
-                {r.comment && <p className="mt-1.5 text-sm whitespace-pre-line">{r.comment}</p>}
-                <div className="mt-2 flex justify-between gap-2 text-xs text-muted">
-                  <span>— {r.reviewerFirstName}</span>
-                  <Report type="review" id={r.id} what={`${r.reviewerFirstName}'s review`} />
-                </div>
-              </li>
-            ))}
-          </ul>
+      <ProfileHeader name={stats.firstName} image={stats.image} suburb={stats.suburb} verified={stats.verified}>
+        {me && (
+          <Link href="/exchange/profile" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] bg-secondary px-4 font-semibold hover:brightness-95 md:min-h-10">
+            This is you · Edit profile
+          </Link>
         )}
-      </section>
+      </ProfileHeader>
+      <MemberStats stats={stats} />
+      <ProfileTabs path={`/exchange/members/${id}`} current="reviews" tabs={[["reviews", `Reviews (${reviews.length})`]]} />
+      <ReviewList reviews={reviews} />
 
       <div className="mt-8 flex justify-between gap-3">
-        <Link href="/exchange" className="text-sm font-semibold text-muted hover:text-navy">← Back to Discover</Link>
+        <Link href="/exchange" className="inline-flex min-h-11 items-center text-sm font-semibold text-muted hover:text-navy">← Back to Discover</Link>
         {!me && <Report type="member" id={stats.id} what={stats.firstName} label={`Report ${stats.firstName}`} />}
       </div>
     </>

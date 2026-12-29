@@ -10,6 +10,7 @@ vi.mock("@/lib/access", () => ({ currentUser: async () => s.user }));
 vi.mock("@/lib/exchange", () => ({ canAccessThread: s.canAccess }));
 vi.mock("@/lib/realtime", async (importActual) => ({
   threadIdFromChannel: (await importActual<typeof import("@/lib/realtime")>()).threadIdFromChannel,
+  userIdFromChannel: (await importActual<typeof import("@/lib/realtime")>()).userIdFromChannel,
   get realtimeEnabled() { return s.enabled; },
   authorizeChannel: s.authorize,
 }));
@@ -36,8 +37,11 @@ test("503 when Pusher is not configured", async () => {
   expect((await post("private-thread-o1")).status).toBe(503);
 });
 
-test("403 for a channel that is not a thread, without checking access", async () => {
+test("403 for another member's user channel or an unknown channel, without checking access", async () => {
   expect((await post("private-user-u2")).status).toBe(403);
+  expect((await post("private-user-u1x")).status).toBe(403);
+  expect((await post("presence-user-u1")).status).toBe(403);
+  expect(s.authorize).not.toHaveBeenCalled();
   expect(s.canAccess).not.toHaveBeenCalled();
 });
 
@@ -53,4 +57,11 @@ test("signs the channel for a participant", async () => {
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ auth: "key:sig" });
   expect(s.authorize).toHaveBeenCalledWith("1.2", "private-thread-o1");
+});
+
+test("signs the caller's own user channel", async () => {
+  const res = await post("private-user-u1");
+  expect(res.status).toBe(200);
+  expect(s.authorize).toHaveBeenCalledWith("1.2", "private-user-u1");
+  expect(s.canAccess).not.toHaveBeenCalled();
 });

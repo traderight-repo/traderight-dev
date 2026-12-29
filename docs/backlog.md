@@ -2,6 +2,8 @@
 
 The single place for open work: bugs, development tasks, product work and owner actions. Updated 2026-12-22.
 
+UX redesign (Facebook-style patterns, P0–P2): see [ux-facebook-backlog.md](ux-facebook-backlog.md).
+
 ## Bugs (live QA, 2026-12-22)
 Severity: S1 data loss or exposure; S2 broken with a workaround; S3 cosmetic or polish.
 
@@ -43,7 +45,7 @@ Severity: S1 data loss or exposure; S2 broken with a workaround; S3 cosmetic or 
 - [ ] S3: `server-only` package not installed for `lib/suburbs.ts` and `lib/au-localities.ts`.
 - [ ] S3: exchange status doesn't update until reload.
 - [ ] S3: double-submit at machine speed makes duplicate feedback.
-- [ ] S2: request photos are public by URL, but the copy says only verified members can see them.
+- [x] S2: request photos are public by URL, but the copy says only verified members can see them. Photos and avatars now live in the private Blob store and are served through `/api/photos/*` to verified members only; `scripts/privatise-photos.mjs` moves existing ones (run it on production with `--apply` after deploy).
 - [ ] S3: seller can't re-offer after a request is reopened (decide if intended).
 - [ ] S2: request photo form may have the same over-4.5 MB crash.
 

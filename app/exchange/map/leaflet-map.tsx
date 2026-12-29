@@ -11,12 +11,12 @@ import type { MapProps } from "./map-view";
 const youIcon = L.divIcon({
   className: "",
   iconSize: [0, 0],
-  html: '<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-9px)"><div style="width:18px;height:18px;border-radius:50%;background:#f4b70a;border:3px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.3)"></div><div style="font:600 10px var(--font-mono),monospace;background:#16244a;color:#fff;padding:2px 6px;border-radius:5px;margin-top:4px">YOU</div></div>',
+  html: '<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-9px)"><div style="width:18px;height:18px;border-radius:50%;background:var(--color-amber);border:3px solid var(--color-card);box-shadow:0 2px 6px rgb(0 0 0/.3)"></div><div style="font:600 10px var(--font-mono),monospace;background:var(--color-navy);color:var(--color-card);padding:2px 6px;border-radius:5px;margin-top:4px">YOU</div></div>',
 });
 const pinIcon = (count: number) => L.divIcon({
   className: "",
   iconSize: [0, 0],
-  html: `<div style="transform:translate(-50%,-100%);display:inline-block;background:#16244a;color:#fff;border:2px solid #fff;border-radius:9999px;padding:4px 10px;font:600 12px var(--font-mono),monospace;box-shadow:0 3px 8px rgb(0 0 0/.25);white-space:nowrap">${count}</div>`,
+  html: `<div style="transform:translate(-50%,-100%);display:inline-block;background:var(--color-navy);color:var(--color-card);border:2px solid var(--color-card);border-radius:9999px;padding:4px 10px;font:600 12px var(--font-mono),monospace;box-shadow:0 3px 8px rgb(0 0 0/.25);white-space:nowrap">${count}</div>`,
 });
 
 function FitRadius({ lat, lng, radiusKm }: { lat: number; lng: number; radiusKm: number }) {
@@ -37,7 +37,7 @@ export default function LeafletMap({ home, radiusKm, pins }: MapProps) {
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <FitRadius lat={home.lat} lng={home.lng} radiusKm={radiusKm} />
-      <Circle center={center} radius={radiusKm * 1000} pathOptions={{ color: "#16244a", weight: 2, dashArray: "6 6", fillOpacity: 0.07 }} />
+      <Circle center={center} radius={radiusKm * 1000} pathOptions={{ className: "stroke-navy fill-navy", weight: 2, dashArray: "6 6", fillOpacity: 0.07 }} />
       <Marker position={center} icon={youIcon} title={`You · ${home.suburb}`} />
       {pins.map((p) => (
         <Marker key={p.suburb} position={[p.lat, p.lng]} icon={pinIcon(p.requests.length)} title={`${p.suburb}: ${p.requests.length} request${p.requests.length === 1 ? "" : "s"}`}>

@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { currentUser } from "@/lib/access";
-import { cancelExchange, confirmCompletion, sendMessage } from "@/lib/exchange";
+import { cancelExchange, confirmCompletion, markThreadRead, sendMessage } from "@/lib/exchange";
 import { submitReview } from "@/lib/reviews";
 
 const EXPIRED = "Your session has expired. Please sign in again.";
@@ -15,6 +15,12 @@ export async function sendChatMessage(offerId: string, body: string): Promise<st
   const error = await sendMessage(user.id, offerId, body);
   if (!error) refresh();
   return error;
+}
+
+/** The chat saw a pushed message while visible. markThreadRead is a no-op for non-participants. */
+export async function markReadAction(offerId: string): Promise<void> {
+  const user = await currentUser();
+  if (user) await markThreadRead(user.id, offerId);
 }
 
 // session → service → error, or refresh so the page shows the new state

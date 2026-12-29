@@ -8,11 +8,16 @@ import { putRequestPhoto } from "@/lib/storage";
 import { testInvite } from "@/lib/test-invite";
 import {
   acceptOffer, canAccessThread, cancelExchange, closeRequest, confirmCompletion, createRequest, FEED_PAGE_SIZE, getRequestForViewer, listFeed,
-  listThreads, makeOffer, myRequests, parsePrice, reopenRequest, sendMessage, setHomeSuburb, threadFor,
+  listThreads, makeOffer, markThreadRead, myRequests, parsePrice, reopenRequest, sendMessage, setHomeSuburb, threadFor, unreadThreadCount,
 } from "@/lib/exchange";
+import {
+  listNotifications, markAllNotificationsRead, markNotificationRead, notifyNewMessage, unreadNotificationCount,
+} from "@/lib/notifications";
 
 // never hit Pusher (also mocked globally in vitest.setup.ts)
-vi.mock("@/lib/realtime", () => ({ notifyThread: vi.fn(async () => {}) }));
+vi.mock("@/lib/realtime", () => ({ notifyThread: vi.fn(async () => {}), notifyUser: vi.fn(async () => {}) }));
+// sendMessage's after-response work is driven explicitly below (notifyNewMessage), so it can't race the assertions
+vi.mock("@/lib/notifications", async (importActual) => ({ ...(await importActual<typeof import("@/lib/notifications")>()), inBackground: vi.fn() }));
 
 const run = Date.now();
 const ids: Record<string, string> = {};
@@ -121,16 +126,17 @@ test("offer, accept, thread and messaging", async () => {
   expect(await sendMessage(ids.s1, a.id, "Sure")).toBeNull();
 
   const t = await threadFor(ids.buyer, a.id);
-  expect(t?.other).toEqual({ id: ids.s1, firstName: "s1", suburb: "Joondalup WA 6027" });
+  expect(t?.other).toEqual({ id: ids.s1, firstName: "s1", suburb: "Joondalup WA 6027", image: null, verified: true });
   expect(t?.messages.map((m) => m.body)).toEqual(["Can I grab it at 5?", "Sure"]);
   expect(await threadFor(ids.stranger, a.id)).toBeNull();
   const inbox = await listThreads(ids.s1);
-  expect(inbox.find((x) => x.offerId === a.id)).toMatchObject({ otherFirstName: "buyer", lastMessage: "Sure", isBuyer: false });
+  expect(inbox.find((x) => x.offerId === a.id)).toMatchObject({ otherFirstName: "buyer", lastMessage: "Sure", isBuyer: false, otherVerified: true });
 
   // suspended mid-flow
   await db.update(user).set({ verificationStatus: "suspended" }).where(eq(user.id, ids.buyer));
   expect(await canAccessThread(ids.buyer, a.id)).toBe(false);
   expect(await sendMessage(ids.buyer, a.id, "still there?")).toBeTruthy();
+  expect((await threadFor(ids.s1, a.id))?.other.verified).toBe(false); // no tick for a suspended member
   await db.update(user).set({ verificationStatus: "verified" }).where(eq(user.id, ids.buyer));
 }, 90_000); // ~40 sequential round trips to Neon
 
@@ -201,7 +207,7 @@ test("completion: first confirm asks the other, second completes", async () => {
   expect(await confirmCompletion(ids.buyer, offerId)).toBeNull();
   expect(await offerRow(offerId)).toMatchObject({ status: "accepted", buyerConfirmedAt: expect.any(Date), sellerConfirmedAt: null });
   expect(emails.mock.calls).toEqual([
-    ["exchange-confirm-requested", expect.objectContaining({ id: ids.s1 }), { REQUEST: LIFECYCLE, OTHER: "buyer" }, `exchange-confirm/${offerId}`],
+    ["exchange-confirm-requested", expect.objectContaining({ id: ids.s1 }), { REQUEST: LIFECYCLE, OTHER: "buyer", THREAD_URL: expect.stringMatching(`/exchange/threads/${offerId}$`) }, `exchange-confirm/${offerId}`],
   ]);
   expect(await confirmCompletion(ids.buyer, offerId)).toBe("You've already confirmed this exchange.");
 
@@ -242,7 +248,7 @@ test("didn't go ahead: read-only thread, reopen revives the closed offers, accep
   expect(await offerRow(offerId)).toMatchObject({ status: "cancelled", cancelledBy: ids.s1, cancelReason: "Sold it elsewhere", cancelledAt: expect.any(Date) });
   expect((await reqRow(reqId)).status).toBe("cancelled");
   expect(emails.mock.calls).toEqual([
-    ["exchange-cancelled", expect.objectContaining({ id: ids.buyer }), { REQUEST: LIFECYCLE, OTHER: "s1" }, `exchange-cancelled/${offerId}`],
+    ["exchange-cancelled", expect.objectContaining({ id: ids.buyer }), { REQUEST: LIFECYCLE, OTHER: "s1", THREAD_URL: expect.stringMatching(`/exchange/threads/${offerId}$`) }, `exchange-cancelled/${offerId}`],
   ]);
   expect(await cancelExchange(ids.buyer, offerId)).toBe("This exchange is no longer active.");
 
@@ -260,7 +266,7 @@ test("didn't go ahead: read-only thread, reopen revives the closed offers, accep
   expect(await offerRow(other.id)).toMatchObject({ status: "pending", decidedAt: null });
   expect((await offerRow(offerId)).status).toBe("cancelled");
   expect(emails.mock.calls).toEqual([
-    ["offer-reopened", expect.objectContaining({ id: ids.s2 }), { REQUEST: LIFECYCLE }, expect.stringMatching(`^offer-reopened/${other.id}/`)],
+    ["offer-reopened", expect.objectContaining({ id: ids.s2 }), { REQUEST: LIFECYCLE, REQUEST_URL: expect.stringMatching(`/exchange/requests/${reqId}$`) }, expect.stringMatching(`^offer-reopened/${other.id}/`)],
   ]);
   expect(await reopenRequest(ids.buyer, reqId)).toBeTruthy(); // already open
 
@@ -282,3 +288,57 @@ test("close request: pending offers closed, can't be reopened", async () => {
   expect(await reopenRequest(ids.buyer, reqId)).toBe("This request can't be reopened.");
   expect(await closeRequest(ids.buyer, reqId)).toBe("This request is no longer open.");
 }, 60_000);
+
+test("unread, Seen, the bell and the new-message email throttle", async () => {
+  const reqId = await post("buyer", "Need a 20A isolator, HPM");
+  emails.mockClear();
+  expect(await makeOffer(ids.s1, reqId, { price: "20", details: "Spare one", pickupSuburb: "Joondalup" })).toBeNull();
+  const o = await offerOf(reqId, "s1");
+  expect(emails.mock.calls[0][2]).toMatchObject({ REQUEST_URL: expect.stringMatching(new RegExp(`/exchange/requests/${reqId}$`)) });
+  const bell = () => listNotifications(ids.buyer, 100);
+  expect((await bell()).find((n) => n.kind === "offer-received")).toMatchObject({ href: `/exchange/requests/${reqId}`, readAt: null });
+  expect(await acceptOffer(ids.buyer, o.id)).toBeNull();
+
+  const unread = async (k: string) => (await listThreads(ids[k])).find((t) => t.offerId === o.id)?.unread;
+  expect(await unread("buyer")).toBe(false);
+  const href = `/exchange/threads/${o.id}`;
+  const messageEmails = () => emails.mock.calls.filter((c) => c[0] === "new-message");
+  emails.mockClear();
+
+  expect(await sendMessage(ids.s1, o.id, "Still need it?")).toBeNull();
+  await notifyNewMessage(o.id, ids.s1, "Still need it?");
+  expect([await unread("buyer"), await unread("s1")]).toEqual([true, false]); // my own message isn't unread
+  expect(await unreadThreadCount(ids.buyer)).toBeGreaterThanOrEqual(1);
+  expect((await threadFor(ids.s1, o.id))?.seenByOther).toBe(false);
+  expect(messageEmails()).toHaveLength(1);
+  expect(messageEmails()[0][2]).toMatchObject({ OTHER: "s1", MESSAGE: "Still need it?", THREAD_URL: expect.stringMatching(new RegExp(`${href}$`)) });
+
+  // within 30 minutes: the bell row is refreshed (still one), no second email
+  expect(await sendMessage(ids.s1, o.id, "Hello?")).toBeNull();
+  await notifyNewMessage(o.id, ids.s1, "Hello?");
+  expect((await bell()).filter((n) => n.href === href && n.kind === "new-message")).toHaveLength(1);
+  expect(messageEmails()).toHaveLength(1);
+
+  // 30 minutes later: emails again, message truncated to 140
+  await db.update(offer).set({ buyerMessageEmailAt: new Date(Date.now() - 31 * 60_000) }).where(eq(offer.id, o.id));
+  await notifyNewMessage(o.id, ids.s1, "x".repeat(200));
+  expect(messageEmails()).toHaveLength(2);
+  expect(messageEmails()[1][2].MESSAGE).toHaveLength(140);
+
+  await markThreadRead(ids.stranger, o.id); // not a participant: no-op
+  expect(await unread("buyer")).toBe(true);
+  await markThreadRead(ids.buyer, o.id);
+  expect(await unread("buyer")).toBe(false);
+  expect((await threadFor(ids.s1, o.id))?.seenByOther).toBe(true);
+  expect((await bell()).find((n) => n.href === href)?.readAt).toBeInstanceOf(Date);
+
+  // read markers are scoped to the owner
+  const offerReceived = (await bell()).find((n) => n.kind === "offer-received" && n.href === `/exchange/requests/${reqId}`)!;
+  await markNotificationRead(ids.s1, offerReceived.id);
+  expect((await bell()).find((n) => n.id === offerReceived.id)?.readAt).toBeNull();
+  await markNotificationRead(ids.buyer, offerReceived.id);
+  expect((await bell()).find((n) => n.id === offerReceived.id)?.readAt).toBeInstanceOf(Date);
+  await markAllNotificationsRead(ids.buyer);
+  expect(await unreadNotificationCount(ids.buyer)).toBe(0);
+  expect(await unreadNotificationCount(ids.s1)).toBeGreaterThan(0); // offer-accepted
+}, 90_000);

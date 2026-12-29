@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { adminAuditLog, licenceSubmission, user } from "@/db/schema";
 import { purgeLicences } from "@/lib/verification";
 import { sendStatusEmail } from "@/lib/email";
+import { notify } from "@/lib/notifications";
 
 const RACED = "This member was just reviewed by someone else. Reload to see the current status.";
 
@@ -79,6 +80,8 @@ export async function reviewMember(
     if (!applied.length) return RACED;
     // after the decision is committed; sendStatusEmail never throws, `now` keys idempotency per decision
     await sendStatusEmail(target, action === "approve" ? "approved" : "declined", reason, now);
+    // only approved members can open the bell; a declined member sees the outcome on /licence
+    if (action === "approve") await notify(target, "licence-approved", { title: "You're verified. You can now post requests and make offers.", href: "/exchange", email: false });
     return null;
   }
 

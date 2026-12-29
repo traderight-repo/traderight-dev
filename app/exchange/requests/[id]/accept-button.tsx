@@ -18,7 +18,7 @@ export function AcceptButton({ requestId, offerId, label }: { requestId: string;
           <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirming(false)} className="py-2.5">Cancel</Button>
         </form>
       ) : (
-        <Button variant="amber" onClick={() => setConfirming(true)} className="self-start py-2.5">Accept offer</Button>
+        <Button onClick={() => setConfirming(true)} className="self-start">Accept offer</Button>
       )}
       <p className="field-error" role="alert">{state.error}</p>
     </div>

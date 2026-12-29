@@ -66,7 +66,7 @@ test("member reports a request → admin hides it → gone from Discover for oth
   const reason = `Looks like spam ${run}`;
 
   await owner.goto("/exchange/requests/new");
-  await owner.getByLabel("parts").check({ force: true });
+  await owner.locator("label", { hasText: /^parts$/ }).click(); // the radio itself is sr-only inside its chip
   await owner.getByLabel("What do you need?").fill(need);
   await owner.getByRole("button", { name: "Post request" }).click();
   await expect(owner).toHaveURL(/\/exchange\/requests\/[0-9a-f-]{36}/);

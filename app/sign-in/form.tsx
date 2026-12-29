@@ -41,8 +41,8 @@ export function SignInForm() {
         <input id="password" name="password" type="password" required autoComplete="current-password" className="field-input" />
       </div>
       <p role="alert" className="field-error">{error}</p>
-      <Button variant="amber" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in"}
+      <Button disabled={pending}>
+        {pending ? "Logging in…" : "Log in"}
       </Button>
     </form>
   );

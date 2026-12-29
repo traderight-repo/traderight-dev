@@ -1,18 +1,17 @@
 import Link from "next/link";
+import { AuthShell } from "../ui/auth-shell";
 import { ForgotPasswordForm } from "./form";
-import { NavyShell } from "../ui";
 
 export const metadata = { title: "Reset your password — TradeExchange" };
 
 export default function ForgotPasswordPage() {
   return (
-    <NavyShell>
-      <h1 className="mb-2 text-[34px] leading-[1.1] font-extrabold tracking-[-1px]">Reset your password</h1>
-      <p className="mb-8 text-[15px] leading-relaxed text-navy-muted">Enter your email and we&apos;ll send you a reset link.</p>
+    <AuthShell>
+      <h1 className="text-xl font-bold">Reset your password</h1>
+      <p className="mt-1 mb-5 text-[15px] text-muted">Enter your email and we&apos;ll send you a reset link.</p>
       <ForgotPasswordForm />
-      <p className="mt-6 text-sm text-navy-muted">
-        <Link href="/sign-in" className="font-semibold text-white underline">Back to sign in</Link>
-      </p>
-    </NavyShell>
+      <hr className="my-4 border-line" />
+      <Link href="/sign-in" className="inline-flex min-h-11 items-center text-sm font-semibold underline-offset-4 hover:underline">Back to log in</Link>
+    </AuthShell>
   );
 }

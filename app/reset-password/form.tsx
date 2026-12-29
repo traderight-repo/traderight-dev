@@ -17,7 +17,7 @@ export function ResetPasswordForm() {
   if (!token) {
     return (
       <p role="alert" className="text-sm">
-        This reset link is invalid or has expired. <Link href="/forgot-password" className="underline">Request a new one</Link>.
+        This reset link is invalid or has expired. <Link href="/forgot-password" className="font-semibold underline">Request a new one</Link>.
       </p>
     );
   }
@@ -45,7 +45,7 @@ export function ResetPasswordForm() {
         <input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" className="field-input" />
       </div>
       <p role="alert" className="field-error">{error}</p>
-      <Button variant="amber" disabled={pending}>
+      <Button disabled={pending}>
         {pending ? "Saving…" : "Set new password"}
       </Button>
     </form>

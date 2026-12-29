@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { exchangeRequest, message, offer, user } from "@/db/schema";
-import { sendExchangeEmail } from "@/lib/email";
+import { exchangeRequest, message, notification, offer, user } from "@/db/schema";
+import { inBackground, notify, notifyNewMessage } from "@/lib/notifications";
+import { avatarSrc, requestPhotoSrc } from "@/lib/photos";
 import { notifyThread } from "@/lib/realtime";
 import { findSuburb } from "@/lib/suburbs";
 
@@ -53,7 +54,7 @@ export async function setHomeSuburb(userId: string, suburbName: string): Promise
 }
 
 // only URLs our own putRequestPhoto produced, so a forged form can't embed arbitrary images
-const PHOTO_URL = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/requests\/[\w-]+\/[\w-]+\.jpg$/i;
+const PHOTO_URL = /^https:\/\/[a-z0-9]+\.private\.blob\.vercel-storage\.com\/requests\/[\w-]+\/[\w-]+\.jpg$/i;
 
 /**
  * Posts a request at the buyer's home suburb. Pass `id` when a photo was already uploaded under it
@@ -116,7 +117,10 @@ export async function makeOffer(
   }
   const [buyer] = await db.select({ id: user.id, email: user.email, name: user.name }).from(user).where(eq(user.id, req.buyerId));
   // after commit; never throws
-  if (buyer) await sendExchangeEmail("offer-received", buyer, { PRICE: formatPrice(priceCents), REQUEST: req.description }, `offer-received/${offerId}`);
+  if (buyer) await notify(buyer, "offer-received", {
+    title: `New offer of ${formatPrice(priceCents)} on your request`, href: `/exchange/requests/${requestId}`,
+    emailVars: { PRICE: formatPrice(priceCents), REQUEST: req.description }, emailKey: `offer-received/${offerId}`,
+  });
   return null;
 }
 
@@ -151,16 +155,22 @@ export async function acceptOffer(buyerId: string, offerId: string): Promise<str
   }
   if (!accepted.length) return ALREADY_ACCEPTED;
 
-  // after commit; sendExchangeEmail never throws
+  // after commit; notify never throws
   const sellerIds = [accepted[0].sellerId, ...closed.map((c) => c.sellerId)];
   const sellers = new Map((await db.select({ id: user.id, email: user.email, name: user.name }).from(user)
     .where(inArray(user.id, sellerIds))).map((s) => [s.id, s]));
   const winner = sellers.get(accepted[0].sellerId);
-  if (winner) await sendExchangeEmail("offer-accepted", winner, { REQUEST: o.description, BUYER: buyer.name.split(" ")[0] }, `offer-accepted/${offerId}`);
+  if (winner) await notify(winner, "offer-accepted", {
+    title: `${first(buyer.name)} accepted your offer`, href: `/exchange/threads/${offerId}`,
+    emailVars: { REQUEST: o.description, BUYER: first(buyer.name) }, emailKey: `offer-accepted/${offerId}`,
+  });
   for (const c of closed) {
     const s = sellers.get(c.sellerId);
     // keyed per decision: a revived offer can be closed again by a later accept
-    if (s) await sendExchangeEmail("offer-closed", s, { REQUEST: o.description }, `offer-closed/${c.id}/${now.getTime()}`);
+    if (s) await notify(s, "offer-closed", {
+      title: "A request you offered on is closed", href: `/exchange/requests/${o.requestId}`,
+      emailVars: { REQUEST: o.description }, emailKey: `offer-closed/${c.id}/${now.getTime()}`,
+    });
   }
   return null;
 }
@@ -208,15 +218,23 @@ export async function confirmCompletion(userId: string, offerId: string): Promis
       .where(and(eq(exchangeRequest.id, o.requestId), eq(exchangeRequest.status, "accepted"), offerIs(offerId, "completed"))),
   ]);
 
-  // after commit; sendExchangeEmail never throws
+  // after commit; notify never throws
   const m = await contacts([o.buyerId, o.sellerId]);
   const me = m.get(userId), other = m.get(isBuyer ? o.sellerId : o.buyerId);
   if (!me || !other) return null;
+  const href = `/exchange/threads/${offerId}`;
   if (completed.length) {
-    await sendExchangeEmail("exchange-completed", me, { REQUEST: o.description, OTHER: first(other.name) }, `exchange-completed/${offerId}/${me.id}`);
-    await sendExchangeEmail("exchange-completed", other, { REQUEST: o.description, OTHER: first(me.name) }, `exchange-completed/${offerId}/${other.id}`);
+    for (const [to, from] of [[me, other], [other, me]]) {
+      await notify(to, "exchange-completed", {
+        title: `Your exchange with ${first(from.name)} is complete. Leave a review.`, href,
+        emailVars: { REQUEST: o.description, OTHER: first(from.name) }, emailKey: `exchange-completed/${offerId}/${to.id}`,
+      });
+    }
   } else {
-    await sendExchangeEmail("exchange-confirm-requested", other, { REQUEST: o.description, OTHER: first(me.name) }, `exchange-confirm/${offerId}`);
+    await notify(other, "exchange-confirm-requested", {
+      title: `${first(me.name)} marked your exchange complete. Please confirm.`, href,
+      emailVars: { REQUEST: o.description, OTHER: first(me.name) }, emailKey: `exchange-confirm/${offerId}`,
+    });
   }
   return null;
 }
@@ -241,7 +259,10 @@ export async function cancelExchange(userId: string, offerId: string, reason?: u
 
   const m = await contacts([o.buyerId, o.sellerId]);
   const me = m.get(userId), other = m.get(o.buyerId === userId ? o.sellerId : o.buyerId);
-  if (me && other) await sendExchangeEmail("exchange-cancelled", other, { REQUEST: o.description, OTHER: first(me.name) }, `exchange-cancelled/${offerId}`);
+  if (me && other) await notify(other, "exchange-cancelled", {
+    title: `${first(me.name)} said your exchange didn't go ahead`, href: `/exchange/threads/${offerId}`,
+    emailVars: { REQUEST: o.description, OTHER: first(me.name) }, emailKey: `exchange-cancelled/${offerId}`,
+  });
   return null;
 }
 
@@ -275,7 +296,10 @@ export async function reopenRequest(buyerId: string, requestId: string): Promise
   const sellers = revived.length ? await contacts(revived.map((r) => r.sellerId)) : new Map();
   for (const r of revived) {
     const s = sellers.get(r.sellerId);
-    if (s) await sendExchangeEmail("offer-reopened", s, { REQUEST: req.description }, `offer-reopened/${r.id}/${now.getTime()}`);
+    if (s) await notify(s, "offer-reopened", {
+      title: "Your offer is open again", href: `/exchange/requests/${requestId}`,
+      emailVars: { REQUEST: req.description }, emailKey: `offer-reopened/${r.id}/${now.getTime()}`,
+    });
   }
   return null;
 }
@@ -301,7 +325,10 @@ export async function closeRequest(buyerId: string, requestId: string): Promise<
   const sellers = closed.length ? await contacts(closed.map((c) => c.sellerId)) : new Map();
   for (const c of closed) {
     const s = sellers.get(c.sellerId);
-    if (s) await sendExchangeEmail("offer-closed", s, { REQUEST: req.description }, `offer-closed/${c.id}/${now.getTime()}`);
+    if (s) await notify(s, "offer-closed", {
+      title: "A request you offered on is closed", href: `/exchange/requests/${requestId}`,
+      emailVars: { REQUEST: req.description }, emailKey: `offer-closed/${c.id}/${now.getTime()}`,
+    });
   }
   return null;
 }
@@ -333,6 +360,7 @@ export async function sendMessage(userId: string, offerId: string, body: unknown
   const [m] = await db.insert(message).values({ offerId, senderId: userId, body: text })
     .returning({ id: message.id, senderId: message.senderId, body: message.body, createdAt: message.createdAt });
   await notifyThread(offerId, m); // never throws: the message is saved either way
+  inBackground(notifyNewMessage(offerId, userId, text)); // bell + throttled email, after the response
   return null;
 }
 
@@ -345,10 +373,11 @@ export async function threadFor(userId: string, offerId: string) {
   const [t] = await db.select({
     offerId: offer.id, priceCents: offer.priceCents, details: offer.details, pickupSuburb: offer.pickupSuburb,
     requestId: exchangeRequest.id, description: exchangeRequest.description, category: exchangeRequest.category,
-    buyerId: buyerU.id, buyerFirstName: firstName(buyerU.name), buyerSuburb: buyerU.homeSuburb,
-    sellerId: sellerU.id, sellerFirstName: firstName(sellerU.name), sellerSuburb: sellerU.homeSuburb,
+    buyerId: buyerU.id, buyerFirstName: firstName(buyerU.name), buyerSuburb: buyerU.homeSuburb, buyerImage: buyerU.image, buyerStatus: buyerU.verificationStatus,
+    sellerId: sellerU.id, sellerFirstName: firstName(sellerU.name), sellerSuburb: sellerU.homeSuburb, sellerImage: sellerU.image, sellerStatus: sellerU.verificationStatus,
     status: offer.status, buyerConfirmedAt: offer.buyerConfirmedAt, sellerConfirmedAt: offer.sellerConfirmedAt,
     completedAt: offer.completedAt, cancelledAt: offer.cancelledAt, cancelledBy: offer.cancelledBy, cancelReason: offer.cancelReason,
+    buyerLastReadAt: offer.buyerLastReadAt, sellerLastReadAt: offer.sellerLastReadAt,
   }).from(offer)
     .innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id))
     .innerJoin(buyerU, eq(exchangeRequest.buyerId, buyerU.id))
@@ -357,6 +386,8 @@ export async function threadFor(userId: string, offerId: string) {
   const isBuyer = t.buyerId === userId;
   const messages = await db.select({ id: message.id, senderId: message.senderId, body: message.body, createdAt: message.createdAt })
     .from(message).where(eq(message.offerId, offerId)).orderBy(message.createdAt);
+  const otherLastReadAt = isBuyer ? t.sellerLastReadAt : t.buyerLastReadAt;
+  const myLast = messages.findLast((m) => m.senderId === userId);
   return {
     offer: { id: t.offerId, priceCents: t.priceCents, details: t.details, pickupSuburb: t.pickupSuburb },
     request: { id: t.requestId, description: t.description, category: t.category },
@@ -365,30 +396,62 @@ export async function threadFor(userId: string, offerId: string) {
     buyerConfirmedAt: t.buyerConfirmedAt, sellerConfirmedAt: t.sellerConfirmedAt, completedAt: t.completedAt,
     cancelledAt: t.cancelledAt, cancelledByMe: t.cancelledBy === userId, cancelReason: t.cancelReason,
     other: isBuyer
-      ? { id: t.sellerId, firstName: t.sellerFirstName, suburb: t.sellerSuburb }
-      : { id: t.buyerId, firstName: t.buyerFirstName, suburb: t.buyerSuburb },
+      ? { id: t.sellerId, firstName: t.sellerFirstName, suburb: t.sellerSuburb, image: avatarSrc(t.sellerId, t.sellerImage), verified: t.sellerStatus === "verified" }
+      : { id: t.buyerId, firstName: t.buyerFirstName, suburb: t.buyerSuburb, image: avatarSrc(t.buyerId, t.buyerImage), verified: t.buyerStatus === "verified" },
     messages,
+    otherLastReadAt,
+    /** The other member has opened the thread since my latest message ("Seen"). */
+    seenByOther: seenBy(otherLastReadAt, myLast?.createdAt),
   };
+}
+
+export const seenBy = (lastReadAt: Date | null, at: Date | undefined) => Boolean(lastReadAt && at && lastReadAt >= at);
+
+/** Marks the thread read for the caller's side (buyer or seller) and clears its message notifications. No-op for non-participants. */
+export async function markThreadRead(userId: string, offerId: string): Promise<void> {
+  const isBuyerOf = sql`exists (select 1 from "exchange_request" where "exchange_request"."id" = "offer"."request_id" and "exchange_request"."buyer_id" = ${userId})`;
+  // only write when there is something new to read: the thread page re-renders on every poll/refresh
+  const newSince = (lastRead: typeof offer.buyerLastReadAt | typeof offer.sellerLastReadAt) => sql`exists (select 1 from ${message} where ${message.offerId} = ${offer.id}
+    and ${message.senderId} <> ${userId} and ${message.createdAt} > coalesce(${lastRead}, '-infinity'::timestamp))`;
+  await db.batch([
+    db.update(offer).set({ sellerLastReadAt: sql`now()` }).where(and(eq(offer.id, offerId), eq(offer.sellerId, userId), newSince(offer.sellerLastReadAt))),
+    db.update(offer).set({ buyerLastReadAt: sql`now()` }).where(and(eq(offer.id, offerId), isBuyerOf, newSince(offer.buyerLastReadAt))),
+    db.update(notification).set({ readAt: sql`now()` }).where(and(
+      eq(notification.userId, userId), eq(notification.href, `/exchange/threads/${offerId}`), eq(notification.kind, "new-message"), isNull(notification.readAt),
+    )),
+  ]);
+}
+
+/** Threads with a message from the other member newer than my last read: the Messages badge. */
+export async function unreadThreadCount(userId: string): Promise<number> {
+  // shortcut: reuses the inbox query; a dedicated count query if inboxes grow past a few hundred threads
+  return (await listThreads(userId)).filter((t) => t.unread).length;
 }
 
 /** Messages inbox: every accepted, completed or cancelled exchange the user is part of, newest activity first. */
 export async function listThreads(userId: string) {
   const lastBody = sql<string | null>`(select ${message.body} from ${message} where ${message.offerId} = ${offer.id} order by ${message.createdAt} desc limit 1)`;
+  const myLastRead = sql`case when ${exchangeRequest.buyerId} = ${userId} then ${offer.buyerLastReadAt} else ${offer.sellerLastReadAt} end`;
+  const unread = sql<boolean>`exists (select 1 from ${message} where ${message.offerId} = ${offer.id} and ${message.senderId} <> ${userId}
+    and ${message.createdAt} > coalesce(${myLastRead}, '-infinity'::timestamp))`;
   const lastAt = sql<Date | null>`(select max(${message.createdAt}) from ${message} where ${message.offerId} = ${offer.id})`.mapWith(message.createdAt); // column decoder: the raw string has no zone and is UTC
   const rows = await db.select({
     offerId: offer.id, priceCents: offer.priceCents, requestId: exchangeRequest.id, description: exchangeRequest.description,
-    buyerId: exchangeRequest.buyerId, buyerFirstName: firstName(buyerU.name), sellerFirstName: firstName(sellerU.name),
-    acceptedAt: offer.decidedAt, status: offer.status, lastMessage: lastBody, lastMessageAt: lastAt,
+    buyerId: exchangeRequest.buyerId, sellerId: offer.sellerId, buyerFirstName: firstName(buyerU.name), sellerFirstName: firstName(sellerU.name),
+    buyerImage: buyerU.image, sellerImage: sellerU.image, buyerStatus: buyerU.verificationStatus, sellerStatus: sellerU.verificationStatus,
+    acceptedAt: offer.decidedAt, status: offer.status, lastMessage: lastBody, lastMessageAt: lastAt, unread,
   }).from(offer)
     .innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id))
     .innerJoin(buyerU, eq(exchangeRequest.buyerId, buyerU.id))
     .innerJoin(sellerU, eq(offer.sellerId, sellerU.id))
     .where(and(inArray(offer.status, THREAD_STATUSES), or(eq(offer.sellerId, userId), eq(exchangeRequest.buyerId, userId))))
     .orderBy(sql`coalesce(${lastAt}, ${offer.decidedAt}) desc`);
-  return rows.map(({ buyerId, buyerFirstName, sellerFirstName, ...r }) => ({
+  return rows.map(({ buyerId, sellerId, buyerFirstName, sellerFirstName, buyerImage, sellerImage, buyerStatus, sellerStatus, ...r }) => ({
     ...r,
     isBuyer: buyerId === userId,
     otherFirstName: buyerId === userId ? sellerFirstName : buyerFirstName,
+    otherImage: buyerId === userId ? avatarSrc(sellerId, sellerImage) : avatarSrc(buyerId, buyerImage),
+    otherVerified: (buyerId === userId ? sellerStatus : buyerStatus) === "verified",
   }));
 }
 
@@ -423,7 +486,7 @@ export async function listFeed(
     id: exchangeRequest.id, category: exchangeRequest.category, partNumber: exchangeRequest.partNumber,
     description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl, suburb: exchangeRequest.suburb,
     lat: exchangeRequest.lat, lng: exchangeRequest.lng, createdAt: exchangeRequest.createdAt,
-    buyerFirstName: firstName(user.name), distanceKm: distance, offerCount,
+    buyerId: user.id, buyerFirstName: firstName(user.name), buyerImage: user.image, distanceKm: distance, offerCount,
   }).from(exchangeRequest).innerJoin(user, eq(exchangeRequest.buyerId, user.id))
     .where(and(
       eq(exchangeRequest.status, "open"),
@@ -434,7 +497,10 @@ export async function listFeed(
     ))
     .orderBy(distance, desc(exchangeRequest.createdAt), exchangeRequest.id)
     .limit(page ? FEED_PAGE_SIZE + 1 : FEED_MAP_LIMIT)
-    .offset(page ? (page - 1) * FEED_PAGE_SIZE : 0);
+    .offset(page ? (page - 1) * FEED_PAGE_SIZE : 0)
+    .then((rows) => rows.map(({ buyerId, ...r }) => ({
+      ...r, photoUrl: requestPhotoSrc(r.id, r.photoUrl), buyerImage: avatarSrc(buyerId, r.buyerImage),
+    })));
 }
 
 export function myRequests(userId: string) {
@@ -462,7 +528,7 @@ export async function getRequestForViewer(viewerId: string, requestId: string) {
     id: exchangeRequest.id, buyerId: exchangeRequest.buyerId, category: exchangeRequest.category,
     partNumber: exchangeRequest.partNumber, description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl,
     suburb: exchangeRequest.suburb, lat: exchangeRequest.lat, lng: exchangeRequest.lng, status: exchangeRequest.status,
-    createdAt: exchangeRequest.createdAt, acceptedAt: exchangeRequest.acceptedAt, buyerFirstName: firstName(user.name),
+    createdAt: exchangeRequest.createdAt, acceptedAt: exchangeRequest.acceptedAt, buyerFirstName: firstName(user.name), buyerImage: user.image,
     completedAt: exchangeRequest.completedAt, closedAt: exchangeRequest.closedAt, hiddenAt: exchangeRequest.hiddenAt,
   }).from(exchangeRequest).innerJoin(user, eq(exchangeRequest.buyerId, user.id)).where(eq(exchangeRequest.id, requestId));
   if (!req) return null;
@@ -471,7 +537,7 @@ export async function getRequestForViewer(viewerId: string, requestId: string) {
   const offers = await db.select({
     id: offer.id, sellerId: offer.sellerId, priceCents: offer.priceCents, details: offer.details,
     pickupSuburb: offer.pickupSuburb, status: offer.status, createdAt: offer.createdAt,
-    sellerFirstName: firstName(user.name), sellerSuburb: user.homeSuburb,
+    sellerFirstName: firstName(user.name), sellerSuburb: user.homeSuburb, sellerImage: user.image,
   }).from(offer).innerJoin(user, eq(offer.sellerId, user.id))
     .where(and(
       eq(offer.requestId, requestId),
@@ -480,7 +546,9 @@ export async function getRequestForViewer(viewerId: string, requestId: string) {
     ))
     .orderBy(offer.createdAt);
   return {
-    request: req, isBuyer, offers, hidden: req.hiddenAt != null,
+    request: { ...req, photoUrl: requestPhotoSrc(req.id, req.photoUrl), buyerImage: avatarSrc(req.buyerId, req.buyerImage) },
+    isBuyer, hidden: req.hiddenAt != null,
+    offers: offers.map((o) => ({ ...o, sellerImage: avatarSrc(o.sellerId, o.sellerImage) })),
     // only cancelExchange leaves a request cancelled without closedAt
     canReopen: isBuyer && req.status === "cancelled" && req.closedAt == null,
   };
