@@ -12,14 +12,14 @@
 2. ✅ **Decisions.**
    - Email button fallbacks stay on `https://traderight-dev.vercel.app` while the app lives there. `traderight.io` is the marketing site for now: `/exchange` and `/licence` return 404 on it. See "When the app moves to traderight.io" below.
    - The account-suspended email's button stays on `/licence`.
-3. **Look at one email.** In the Resend dashboard, go to Emails and open the `delivered@resend.dev` sends (`new-message`, `offer-accepted`).
-4. **Push and preview.**
+3. **Look at one email.** Both test sends show `delivered` (checked 2026-12-29); approving the look is yours. In the Resend dashboard, go to Emails and open the `delivered@resend.dev` sends (`new-message`, `offer-accepted`).
+4. ✅ **Push and preview.** PR #1; preview Ready, signed-out pages 200, no blob URLs.
    ```sh
    git push -u origin ux/facebook-p0
    ```
    Open the PR, then click through the Vercel preview.
-5. **Back up production.** Turn on Neon point-in-time restore, or snapshot the prod branch.
-6. **Migrate production.** Migration `0006` is additive, so the old code keeps working.
+5. ✅ **Back up production.** Neon branch `pre-ux-p0-2026-12-29` (`br-damp-surf-bkrgsb74`) of `main`, 2026-12-29. Turn on Neon point-in-time restore, or snapshot the prod branch.
+6. ✅ **Migrate production.** Applied 2026-12-29; columns and `notification` table verified. Migration `0006` is additive, so the old code keeps working.
    ```sh
    DATABASE_URL_UNPOOLED='<prod unpooled url>' npm run db:migrate
    ```
