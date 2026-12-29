@@ -7,7 +7,7 @@ The goal is for TradeExchange (the `traderight-app` Next.js app) to feel as fami
 - **Scope:** a visual re-skin plus core social features (avatars, a notification bell, unread state, photo-first feed, a new-message email, skeletons).
 - **Emails:** audited from `docs/email-templates.md` and the send flow only. The template HTML lives in Resend and wasn't reviewed.
 
-Status: P0 slice done on branch `ux/facebook-p0` (2026-12-29), except E6 (ops). ✅ marks done items; E1/E2 are done in code, and their Resend templates are tracked in `docs/email-templates.md`. Open questions below were settled with the recommendations for that slice.
+Status: P0 slice done on branch `ux/facebook-p0` (2026-12-29), except E6 (ops). ✅ marks done items; E1/E2 are done in code, and their Resend templates are tracked in `docs/email-templates.md`. Open questions below were settled with the recommendations for that slice. Shipping steps: [ship-ux-facebook-p0.md](ship-ux-facebook-p0.md).
 
 ## Brutal summary
 1. The UI is not the biggest UX loss. The biggest losses are **no unread or notification state anywhere**, **chat messages trigger no email** (offline members miss pickup details), **emails contain no links** ("Sign in to TradeRight"), and **no photos of people** (initial letters only, so there's no trust signal).
