@@ -42,7 +42,7 @@ export function SuburbForm({ current }: { current?: string | null }) {
         <SuburbInput id="homeSuburb" defaultValue={state.value ?? current ?? ""} error={state.error} />
       </Field>
       <Button disabled={pending}>{pending ? "Saving…" : current ? "Change suburb" : "Save suburb"}</Button>
-      <p role="status" className="text-sm text-ok">{state.saved && !state.error ? `Saved — home suburb is ${state.saved}.` : ""}</p>
+      <p role="status" className="text-sm text-ok-strong">{state.saved && !state.error ? `Saved — home suburb is ${state.saved}.` : ""}</p>
     </form>
   );
 }
@@ -50,8 +50,8 @@ export function SuburbForm({ current }: { current?: string | null }) {
 /** One-time prompt shown instead of Discover/Map/Profile content until the member picks a suburb. */
 export function SuburbPrompt() {
   return (
-    <Card className="mx-auto max-w-md bg-white">
-      <h1 className="text-2xl font-extrabold tracking-[-0.5px]">Set your suburb</h1>
+    <Card className="mx-auto max-w-md">
+      <h1 className="text-2xl font-bold">Set your suburb</h1>
       <p className="mt-1 mb-5 text-sm text-muted">
         We show requests near your home suburb. Others only ever see your suburb, never your address.
       </p>

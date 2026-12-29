@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { requireLanding } from "@/lib/access";
-import { canSendInThread, formatPrice, threadFor } from "@/lib/exchange";
+import { canSendInThread, formatPrice, markThreadRead, threadFor } from "@/lib/exchange";
 import { reviewStateFor } from "@/lib/reviews";
+import { Avatar, VerifiedBadge } from "../../../ui";
 import { LocalTime } from "../../../ui/local-time";
 import { Report } from "../../../ui/report";
 import { Stars } from "../../member-stats";
@@ -20,7 +22,7 @@ export default async function ThreadPage({ params }: PageProps<"/exchange/thread
   const { id } = await params;
   const thread = await threadFor(user.id, id);
   if (!thread) notFound(); // no access looks the same as no thread
-  const [canSend, reviews] = await Promise.all([canSendInThread(user.id, id), reviewStateFor(user.id, id)]);
+  const [canSend, reviews] = await Promise.all([canSendInThread(user.id, id), reviewStateFor(user.id, id), markThreadRead(user.id, id)]);
 
   const { other, request, offer, status, isBuyer } = thread;
   const name = other.firstName;
@@ -29,52 +31,65 @@ export default async function ThreadPage({ params }: PageProps<"/exchange/thread
 
   return (
     <div className="mx-auto max-w-[720px]">
-      <Link href="/exchange/messages" className="mb-3.5 inline-block text-sm font-semibold text-muted">← All messages</Link>
-
-      <section aria-label="Exchange status" className="mb-3.5 flex flex-col gap-3 rounded-card border border-line bg-white px-4 py-3.5">
-        {status === "accepted" && (
-          <>
-            <p className="text-sm">
-              {mineConfirmed ? `You confirmed. Waiting for ${name} to confirm.`
-                : theirsConfirmed ? `${name} confirmed. Waiting for you.`
-                : `Once the handover is done, both of you confirm it here.`}
-            </p>
-            <Completion offerId={offer.id} confirmed={!!mineConfirmed} />
-          </>
-        )}
-        {status === "completed" && (
-          <p className="text-sm font-bold text-ok">✓ Completed {thread.completedAt && <LocalTime date={thread.completedAt} options={DAY} />}</p>
-        )}
-        {status === "cancelled" && (
-          <p className="text-sm">
-            <span className="font-bold">Didn&apos;t go ahead</span> — {thread.cancelledByMe ? "you" : name}
-            {thread.cancelledAt && <>, <LocalTime date={thread.cancelledAt} options={DAY} /></>}
-            {thread.cancelReason && <>: <q>{thread.cancelReason}</q></>}
-          </p>
-        )}
-        {status === "completed" && reviews && <ReviewCard state={reviews} offerId={offer.id} name={name} />}
-      </section>
-
-      <div className="flex flex-col overflow-hidden rounded-card border border-line bg-white">
-        <header className="flex items-center gap-3 border-b border-line px-4 py-3.5">
-          <span aria-hidden className="flex size-[38px] flex-none items-center justify-center rounded-lg bg-navy text-[13px] font-extrabold text-white">
-            {name.slice(0, 1).toUpperCase()}
-          </span>
+      <div className="flex flex-col overflow-hidden rounded-card bg-card shadow-card">
+        <header className="flex items-center gap-2.5 border-b border-line p-3">
+          <Link href="/exchange/messages" aria-label="All messages"
+            className="-ml-1 flex size-11 flex-none items-center justify-center rounded-full text-navy hover:bg-surface-hover md:hidden">
+            <ArrowLeft aria-hidden className="size-5" />
+          </Link>
+          <Avatar name={name} src={other.image} size={40} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-[15px] font-bold">
-              <Link href={`/exchange/members/${other.id}`} className="underline-offset-2 hover:underline">{name}</Link>
-              {other.suburb && <span className="font-normal text-muted"> · {other.suburb}</span>}
+            <h1 className="flex items-center gap-1 text-[15px] font-semibold">
+              <Link href={`/exchange/members/${other.id}`} className="inline-flex min-h-6 flex-none items-center underline-offset-2 hover:underline">{name}</Link>
+              {other.verified && <VerifiedBadge />}
+              {other.suburb && <span className="min-w-0 truncate font-normal text-muted">· {other.suburb}</span>}
             </h1>
-            <Link href={`/exchange/requests/${request.id}`} className="block truncate text-xs text-muted underline-offset-2 hover:underline">
+            <Link href={`/exchange/requests/${request.id}`} className="block truncate text-xs leading-6 text-muted underline-offset-2 hover:underline">
               {request.description}
             </Link>
           </div>
-          <span className="flex-none rounded-md bg-navy px-2.5 py-1 font-mono text-[11px] font-semibold text-white">
+          <span className="flex-none rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-navy">
             {formatPrice(offer.priceCents)}
           </span>
         </header>
-        <Chat offerId={offer.id} userId={user.id} otherName={name} initial={thread.messages}
-          readOnly={canSend ? undefined : "This exchange didn't go ahead. The chat is read-only."} />
+
+        {/* pinned under the header so the latest messages and the composer stay above the fold on phones */}
+        <section aria-label="Exchange status" className="border-b border-line bg-paper px-3 py-2 text-sm">
+          {status === "accepted" && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="min-w-0 flex-1 basis-48">
+                {mineConfirmed ? `You confirmed. Waiting for ${name} to confirm.`
+                  : theirsConfirmed ? `${name} confirmed. Waiting for you.`
+                  : `Once the handover is done, both of you confirm it here.`}
+              </p>
+              <Completion offerId={offer.id} confirmed={!!mineConfirmed} />
+            </div>
+          )}
+          {status === "completed" && (
+            <details className="group">
+              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+                <span className="flex-1 font-semibold text-ok-strong">✓ Completed {thread.completedAt && <LocalTime date={thread.completedAt} options={DAY} />}</span>
+                {reviews && (
+                  <span className="inline-flex items-center gap-1 font-semibold text-navy">
+                    {reviews.canReview ? "Leave a review" : "Reviews"}
+                    <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+                  </span>
+                )}
+              </summary>
+              {reviews && <ReviewCard state={reviews} offerId={offer.id} name={name} />}
+            </details>
+          )}
+          {status === "cancelled" && (
+            <p>
+              <span className="font-semibold">Didn&apos;t go ahead</span> — {thread.cancelledByMe ? "you" : name}
+              {thread.cancelledAt && <>, <LocalTime date={thread.cancelledAt} options={DAY} /></>}
+              {thread.cancelReason && <>: <q>{thread.cancelReason}</q></>}
+            </p>
+          )}
+        </section>
+
+        <Chat offerId={offer.id} userId={user.id} otherName={name} otherImage={other.image} initial={thread.messages}
+          seenByOther={thread.seenByOther} readOnly={canSend ? undefined : "This exchange didn't go ahead. The chat is read-only."} />
       </div>
       <div className="mt-2 text-right"><Report type="exchange" id={offer.id} what="this exchange" label="Report a problem" /></div>
     </div>
@@ -87,8 +102,8 @@ function ReviewCard({ state, offerId, name }: { state: ReviewState; offerId: str
   const { mine, theirs, canReview, revealsAt } = state;
   const until = revealsAt ? <LocalTime date={revealsAt} options={DAY} /> : "";
   return (
-    <div className="border-t border-line pt-3">
-      <h2 className="mb-2 font-mono text-xs tracking-[1.5px] text-muted uppercase">Reviews</h2>
+    <div className="mt-2 border-t border-line pt-3 pb-1">
+      <h2 className="sr-only">Reviews</h2>
       {canReview && <ReviewForm offerId={offerId} otherName={name} />}
       {canReview && <p className="mt-2 text-xs text-muted">Reviews are blind: {name} sees yours once they&apos;ve reviewed you, or on {until}.</p>}
       {mine && <ReviewLine who="Your review" stars={mine.stars} comment={mine.comment} />}

@@ -11,7 +11,7 @@ export type MapProps = { home: { suburb: string; lat: number; lng: number }; rad
 // Leaflet touches window on import, so it only loads in the browser
 const LeafletMap = dynamic(() => import("./leaflet-map"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center bg-[#dfe6ea] text-sm text-muted">Loading map…</div>,
+  loading: () => <div className="flex h-full items-center justify-center bg-secondary text-sm text-muted">Loading map…</div>,
 });
 
 export function MapView(props: MapProps) {

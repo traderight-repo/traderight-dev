@@ -31,7 +31,7 @@ export function ForgotPasswordForm() {
         <input id="email" name="email" type="email" required autoComplete="email" className="field-input" />
       </div>
       <p role="status" className="text-sm">{message}</p>
-      <Button variant="amber" disabled={pending}>
+      <Button disabled={pending}>
         {pending ? "Sending…" : "Send reset link"}
       </Button>
     </form>

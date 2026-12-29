@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
-/* TradeExchange theme, from docs/TradeRight TradeExchange.html. Light only: navy chrome on paper.
-   Never use amber for text on light backgrounds (fails WCAG AA); use navy or amber-dark (large text only). */
+/* TradeExchange theme: Facebook-style white cards on a grey canvas, TradeRight navy + amber brand.
+   Never use amber for text on light backgrounds (fails WCAG AA); use navy or amber-dark (large text only).
+   Contrast: muted 5.67:1 on white, 5.05 on paper, 4.54 on secondary; danger 6.57 on white. */
 @theme {
   --color-navy: #16244a;
   --color-navy-deep: #0f1a34;
@@ -10,15 +11,25 @@
   --color-navy-muted: #9aa4bd;
   --color-amber: #f4b70a;
   --color-amber-dark: #b8850a;
-  --color-paper: #eceae2;
-  --color-card: #f7f6f1;
-  --color-line: #e2ddd0;
-  --color-muted: #5a6478;
-  --color-ok: #1f8a4c;
+  --color-amber-tint: #fdf0c4;
+  --color-paper: #f0f2f5;
+  --color-card: #ffffff;
+  --color-line: #dadde1;
+  --color-muted: #65676b;
+  --color-surface-hover: #f2f2f2;
+  --color-secondary: #e4e6eb;
+  --color-ok: #1f8a4c; /* 4.38:1 on white: icons/fills only, use ok-strong for text */
+  --color-ok-strong: #196c3c;
+  --color-ok-tint: #e3f2e8;
+  --color-danger: #b42318;
 
-  --radius-card: 10px;
+  --radius-card: 8px;
+  --radius-control: 6px;
 
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.1);
+  --shadow-pop: 0 12px 28px rgb(0 0 0 / 0.2), 0 2px 4px rgb(0 0 0 / 0.1);
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
   --animate-fade-in: fade-in 0.3s ease;
@@ -41,19 +52,20 @@
 /* form controls are styled here so one markup works on paper and inside NavyShell (.navy) */
 @layer components {
   .field-label {
-    @apply font-mono text-[11px] tracking-[1.5px] text-muted uppercase;
+    @apply text-[15px] font-semibold text-navy;
   }
   .field-input {
-    @apply w-full rounded-card border border-line bg-white px-4 py-3 text-base text-navy; /* 16px: iOS zooms into smaller inputs on focus */
+    @apply w-full rounded-[var(--radius-control)] border border-line bg-white px-3 py-2.5 text-base text-navy focus:outline-2 focus:outline-offset-0 focus:outline-navy; /* 16px: iOS zooms into smaller inputs on focus */
   }
   .field-error {
-    @apply text-sm text-red-700;
+    @apply text-sm text-danger;
   }
   .navy .field-label {
-    @apply text-amber;
+    @apply text-white/90;
   }
   .navy .field-input {
-    @apply border-navy-line bg-navy-input text-white placeholder:text-navy-muted;
+    /* navy ring is invisible on the navy shell */
+    @apply focus:outline-amber border-navy-line bg-navy-input text-white placeholder:text-navy-muted;
   }
   .navy .field-error {
     @apply text-red-300;

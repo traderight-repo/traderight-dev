@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MessageCircle } from "lucide-react";
 import { requireLanding } from "@/lib/access";
 import { formatPrice, getRequestForViewer } from "@/lib/exchange";
-import { Toast, VerifiedBadge } from "../../../ui";
-import { ago } from "../../feed";
+import { Avatar, Card, StatusChip, Toast, VerifiedBadge } from "../../../ui";
+import { ago, PostCard } from "../../feed";
 import { Report } from "../../../ui/report";
 import { AcceptButton } from "./accept-button";
 import { closeRequestAction, reopenRequestAction } from "./actions";
@@ -20,7 +22,8 @@ const STATUS_TEXT: Record<string, string> = {
   completed: "Completed", cancelled: "Didn't go ahead",
 };
 const IN_THREAD = ["accepted", "completed", "cancelled"]; // offers with a chat
-const BADGE: Record<string, string> = { open: "Open", accepted: "Offer accepted", completed: "Completed", cancelled: "Closed" };
+const memberLink = "-my-3 inline-block py-3 underline-offset-2 hover:underline md:my-0 md:py-0"; // 44px tap height on phones, no layout shift
+const messageLink = "inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] bg-secondary px-3 text-sm font-semibold text-navy hover:brightness-95 md:min-h-9";
 
 export default async function RequestPage({ params, searchParams }: PageProps<"/exchange/requests/[id]">) {
   const user = await requireLanding("/exchange");
@@ -32,137 +35,113 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
   const open = req.status === "open";
   const mine = isBuyer ? undefined : offers[0]; // non-buyers only ever see their own offer
 
-  const specs: [string, string][] = [
-    ["Category", req.category],
-    ...(req.partNumber ? [["Part number", req.partNumber] as [string, string]] : []),
-    ["Suburb", req.suburb],
-    ["Posted", ago(req.createdAt)],
-  ];
-
   return (
-    <>
-      <Link href="/exchange" className="mb-4 inline-flex text-sm font-semibold text-muted hover:text-navy">← Back to Discover</Link>
-      <div className="grid items-start gap-7 md:grid-cols-2">
-        <div className={`relative flex ${req.photoUrl ? "h-[260px]" : "h-36"} items-center justify-center overflow-hidden rounded-2xl border border-line bg-[repeating-linear-gradient(135deg,#e6e2d6_0_12px,#efece3_12px_24px)] md:h-[340px]`}>
-          {req.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- public blob URL, no next/image remote config needed
-            <img src={req.photoUrl} alt={`Photo for this ${req.category} request`} className="size-full object-cover" />
-          ) : (
-            <span className="rounded-lg bg-white/75 px-3 py-1.5 font-mono text-xs tracking-[1.5px] text-muted uppercase">No photo</span>
-          )}
-          <span className={`absolute top-3.5 left-3.5 rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.5px] uppercase ${open ? "bg-navy text-white" : req.status === "cancelled" ? "bg-line text-navy" : "bg-ok text-white"}`}>
-            {req.status === "cancelled" && !req.closedAt ? "Didn't go ahead" : BADGE[req.status]}
-          </span>
-        </div>
+    <div className="mx-auto flex max-w-[680px] flex-col gap-4">
+      <Link href="/exchange" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted hover:text-navy">← Back to Discover</Link>
+      <h1 className="sr-only">{req.category} wanted</h1>
 
-        <div className="flex flex-col gap-4">
-          <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.5px] first-letter:uppercase">{req.category} wanted</h1>
-          <div className="overflow-hidden rounded-[14px] border border-line bg-white">
-            <div className="bg-navy px-4 py-2.5 font-mono text-[11px] tracking-[1.5px] text-white uppercase">Request</div>
-            <dl>
-              {specs.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4 border-b border-[#f0eee6] px-4 py-3 text-sm">
-                  <dt className="text-muted">{k}</dt>
-                  <dd className={`text-right font-mono font-semibold ${k === "Category" ? "capitalize" : ""}`}>{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="px-4 py-3.5 text-sm leading-relaxed whitespace-pre-line">{req.description}</p>
-          </div>
-
-          <div className="flex items-center gap-3.5 rounded-[14px] border border-line bg-white px-4 py-3.5">
-            <div aria-hidden className="flex size-12 items-center justify-center rounded-card bg-navy text-base font-extrabold text-white">
-              {req.buyerFirstName.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <div className="flex items-center gap-2 font-bold">
-                {isBuyer ? "You" : <Link href={`/exchange/members/${req.buyerId}`} className="underline-offset-2 hover:underline">{req.buyerFirstName}</Link>}
-                <VerifiedBadge />
-              </div>
-              <div className="mt-0.5 text-[13px] text-muted">Buyer · {req.suburb}</div>
-            </div>
-          </div>
-
-          {hidden && (
-            <p role="note" className="rounded-[14px] border-2 border-amber bg-white px-4 py-3.5 text-sm">
-              An admin hid this request after a report. Other members can no longer see it.
-            </p>
-          )}
+      <PostCard
+        post={req}
+        name={isBuyer ? "You" : <Link href={`/exchange/members/${req.buyerId}`} className={memberLink}>{req.buyerFirstName}</Link>}
+        // only cancelExchange leaves a request cancelled without closedAt ("Didn't go ahead"); otherwise the buyer closed it
+        aside={<StatusChip status={req.status === "cancelled" && req.closedAt ? "closed" : req.status} />}
+      >
+        <div className="mx-4 flex flex-col gap-3 border-t border-line py-2 empty:hidden">
           {isBuyer && open && (
             <ConfirmButton action={closeRequestAction.bind(null, req.id)} label="Close request"
               prompt="Close this request? Pending offers will be closed and it can't be reopened." />
           )}
           {canReopen && (
-            <div className="rounded-[14px] border border-line bg-white px-4 py-3.5">
+            <div className="py-1">
               <p className="mb-2.5 text-sm">The exchange didn&apos;t go ahead. Reopen the request to take offers again; earlier offers come back.</p>
               <ConfirmButton action={reopenRequestAction.bind(null, req.id)} label="Reopen request" />
             </div>
           )}
-          {!isBuyer && (mine ? (
-            <div className={`rounded-[14px] border-2 bg-white px-4 py-3.5 ${mine.status === "accepted" ? "border-ok" : "border-line"}`}>
-              <p className="font-bold">Your offer: <span className="font-mono">{formatPrice(mine.priceCents)}</span> · {mine.status === "closed" && req.closedAt ? "Closed — the buyer closed this request" : STATUS_TEXT[mine.status]}</p>
+          {!isBuyer && <div className="text-right"><Report type="request" id={req.id} what="this request" /></div>}
+        </div>
+      </PostCard>
+
+      {hidden && (
+        <p role="note" className="rounded-card bg-amber-tint px-4 py-3.5 text-sm">
+          An admin hid this request after a report. Other members can no longer see it.
+        </p>
+      )}
+
+      {isBuyer ? (
+        <Card role="region" aria-labelledby="offers-title">
+          <h2 id="offers-title" className="mb-3 text-lg font-bold">Offers ({offers.length})</h2>
+          {offers.length === 0 ? (
+            <p className="text-[15px] text-muted">No offers yet. Members near {req.suburb} can see your request.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {offers.map((o) => (
+                <OfferComment
+                  key={o.id} offer={o}
+                  name={<Link href={`/exchange/members/${o.sellerId}`} className={memberLink}>{o.sellerFirstName}</Link>}
+                  meta={o.status !== "pending" && <StatusChip kind="offer" status={o.status} />}
+                >
+                  {open && o.status === "pending" && (
+                    <AcceptButton requestId={req.id} offerId={o.id} label={`${formatPrice(o.priceCents)} from ${o.sellerFirstName}`} />
+                  )}
+                  {IN_THREAD.includes(o.status) && (
+                    <Link href={`/exchange/threads/${o.id}`} className={messageLink}>
+                      <MessageCircle aria-hidden className="size-4" />
+                      {o.status === "accepted" ? `Message ${o.sellerFirstName}` : "Open chat"}
+                    </Link>
+                  )}
+                  <div className="ml-auto"><Report type="offer" id={o.id} what={`${o.sellerFirstName}'s offer`} /></div>
+                </OfferComment>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : mine ? (
+        <Card role="region" aria-label="Your offer">
+          <ul>
+            <OfferComment
+              offer={mine} name="You"
+              meta={<span>Your offer · {mine.status === "closed" && req.closedAt ? "Closed — the buyer closed this request" : STATUS_TEXT[mine.status]}</span>}
+            >
               {IN_THREAD.includes(mine.status) && (
-                <Link href={`/exchange/threads/${mine.id}`} className="mt-3 inline-flex rounded-card bg-navy px-4 py-2.5 font-bold text-white hover:bg-navy-deep">
+                <Link href={`/exchange/threads/${mine.id}`} className={messageLink}>
+                  <MessageCircle aria-hidden className="size-4" />
                   {mine.status === "accepted" ? `Message ${req.buyerFirstName}` : "Open chat"}
                 </Link>
               )}
-            </div>
-          ) : open ? (
-            <OfferForm requestId={req.id} summary={req.description} homeSuburb={user.homeSuburb ?? undefined} />
-          ) : (
-            <p className="rounded-[14px] border border-line bg-white px-4 py-3.5 text-sm text-muted">
-              {req.status === "cancelled" ? "This request is closed." : "This request has already been filled."}
-            </p>
-          ))}
-          {!isBuyer && <div className="text-right"><Report type="request" id={req.id} what="this request" /></div>}
-          <p className="text-center font-mono text-xs text-muted">Payment is between you and the other member</p>
-        </div>
-      </div>
-
-      {isBuyer && (
-        <section aria-labelledby="offers-title" className="mt-9">
-          <h2 id="offers-title" className="mb-3 text-xl font-extrabold">Offers ({offers.length})</h2>
-          {offers.length === 0 ? (
-            <p className="rounded-[14px] border border-dashed border-[#d6d0c1] bg-white px-5 py-10 text-center text-muted">
-              No offers yet. Members near {req.suburb} can see your request.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {offers.map((o) => <OfferCard key={o.id} offer={o} requestId={req.id} open={open} />)}
-            </ul>
-          )}
-        </section>
+            </OfferComment>
+          </ul>
+        </Card>
+      ) : open ? (
+        <OfferForm requestId={req.id} homeSuburb={user.homeSuburb ?? undefined} />
+      ) : (
+        <Card className="text-[15px] text-muted">
+          {req.status === "cancelled" ? "This request is closed." : "This request has already been filled."}
+        </Card>
       )}
+      <p className="text-center text-xs text-muted">Payment is between you and the other member</p>
       <Toast message={typeof toast === "string" ? toast : undefined} />
-    </>
+    </div>
   );
 }
 
-function OfferCard({ offer: o, requestId, open }: { offer: Offer; requestId: string; open: boolean }) {
+/** An offer styled as a comment: avatar, grey bubble (name, price, details, pickup), then a meta/actions line. */
+function OfferComment({ offer: o, name, meta, children }: { offer: Offer; name: ReactNode; meta?: ReactNode; children?: ReactNode }) {
   const accepted = o.status === "accepted" || o.status === "completed";
   return (
-    <li className={`rounded-[14px] border-2 bg-white p-4 ${accepted ? "border-ok" : "border-line"} ${o.status === "closed" ? "opacity-60" : ""}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-mono text-2xl font-semibold">{formatPrice(o.priceCents)}</span>
-        {o.status !== "pending" && (
-          <span className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${accepted ? "bg-ok text-white" : "bg-line text-navy"}`}>{o.status === "cancelled" ? "Didn't go ahead" : o.status}</span>
-        )}
-      </div>
-      <p className="mt-1.5 text-sm whitespace-pre-line">{o.details}</p>
-      <p className="mt-2 text-[13px] text-muted">
-        Pickup in {o.pickupSuburb} · <Link href={`/exchange/members/${o.sellerId}`} className="font-semibold text-navy underline-offset-2 hover:underline">{o.sellerFirstName}</Link>
-        {o.sellerSuburb && <> from {o.sellerSuburb}</>} · {ago(o.createdAt)}
-      </p>
-      {open && o.status === "pending" && (
-        <div className="mt-3"><AcceptButton requestId={requestId} offerId={o.id} label={`${formatPrice(o.priceCents)} from ${o.sellerFirstName}`} /></div>
-      )}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 empty:hidden">
-        {IN_THREAD.includes(o.status) && (
-          <Link href={`/exchange/threads/${o.id}`} className="inline-flex rounded-card bg-navy px-4 py-2.5 font-bold text-white hover:bg-navy-deep">
-            {o.status === "accepted" ? `Message ${o.sellerFirstName}` : "Open chat"}
-          </Link>
-        )}
-        <div className="ml-auto"><Report type="offer" id={o.id} what={`${o.sellerFirstName}'s offer`} /></div>
+    <li className={`flex gap-2 ${o.status === "closed" ? "opacity-60" : ""}`}>
+      <Avatar name={o.sellerFirstName} src={o.sellerImage} size={36} />
+      <div className="min-w-0 flex-1">
+        <div className={`inline-block max-w-full rounded-2xl px-3.5 py-2 ${accepted ? "bg-ok-tint" : "bg-paper"}`}>
+          <p className="flex items-center gap-1 text-sm font-semibold">{name} <VerifiedBadge /></p>
+          <p className="font-mono text-lg font-bold">{formatPrice(o.priceCents)}</p>
+          <p className="text-[15px] whitespace-pre-line">{o.details}</p>
+          <p className="mt-0.5 text-[13px] text-muted">Pickup in {o.pickupSuburb}{o.sellerSuburb && ` · ${o.sellerFirstName} is from ${o.sellerSuburb}`}</p>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-xs text-muted">
+          <span>{ago(o.createdAt)}</span>
+          {meta}
+        </div>
+        {children && <div className="mt-1.5 flex flex-wrap items-start gap-2 px-1">{children}</div>}
       </div>
     </li>
   );

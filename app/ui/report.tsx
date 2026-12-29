@@ -24,11 +24,11 @@ export function Report({ type, id, what, label = "Report" }: { type: ReportTarge
       </button>
       <dialog
         ref={dialog} aria-labelledby={`${uid}-title`}
-        className="mx-0 mt-auto mb-0 w-full max-w-full rounded-t-2xl bg-white text-navy backdrop:bg-navy-deep/55 backdrop:backdrop-blur-[3px] open:animate-fade-in md:m-auto md:max-w-[420px] md:rounded-2xl"
+        className="mx-0 mt-auto mb-0 w-full max-w-full rounded-t-card bg-card text-navy shadow-pop backdrop:bg-navy-deep/55 backdrop:backdrop-blur-[3px] open:animate-fade-in md:m-auto md:max-w-[420px] md:rounded-card"
       >
-        <div className="bg-navy px-5 py-4 text-white">
-          <h2 id={`${uid}-title`} className="text-[19px] font-extrabold">Report {what}</h2>
-          <p className="mt-0.5 text-[13px] text-navy-muted">An admin reviews every report. The member isn&apos;t told who reported them.</p>
+        <div className="border-b border-line px-5 py-4">
+          <h2 id={`${uid}-title`} className="text-lg font-bold">Report {what}</h2>
+          <p className="mt-0.5 text-[13px] text-muted">An admin reviews every report. The member isn&apos;t told who reported them.</p>
         </div>
         <form action={action} className="flex flex-col gap-4 p-5">
           <Field id={`${uid}-reason`} label="What's wrong?" error={state.error}>
