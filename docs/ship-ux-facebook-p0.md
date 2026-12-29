@@ -23,8 +23,8 @@
    ```sh
    DATABASE_URL_UNPOOLED='<prod unpooled url>' npm run db:migrate
    ```
-7. **Merge and deploy.**
-8. **Move old photos to the private store.** Run this after the deploy, because the old code still reads public URLs.
+7. ✅ **Merge and deploy.** Squash-merged as `1c35bd3`; production deploy Ready 2026-12-29, no error logs.
+8. ✅ **Move old photos to the private store.** Moved 5 request photos, 0 avatars; re-run found 0. Log: `../privatise-photos-logs/privatise-photos-2026-12-29T12-38-33-490Z.json`. Run this after the deploy, because the old code still reads public URLs.
    ```sh
    node --env-file=.env.local scripts/privatise-photos.mjs          # dry run: check counts
    node --env-file=.env.local scripts/privatise-photos.mjs --apply  # writes privatise-photos-<time>.json
