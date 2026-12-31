@@ -7,6 +7,7 @@ import { unreadThreadCount } from "@/lib/exchange";
 import { listNotifications, unreadNotificationCount } from "@/lib/notifications";
 import { AppChrome } from "../ui";
 import { LicenceBanner } from "./licence-banner";
+import { PushPrompt } from "./push-prompt";
 
 export const instant = false; // per-request session check; no useful static shell
 
@@ -22,6 +23,7 @@ export default async function ExchangeLayout({ children }: { children: ReactNode
   return (
     <AppChrome user={user} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} notifications={notifications}>
       {pending && <LicenceBanner uploaded={licence.length > 0} />}
+      <PushPrompt />
       {children}
     </AppChrome>
   );

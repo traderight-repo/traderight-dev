@@ -4,12 +4,14 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-type State = "loading" | "unsupported" | "install" | "denied" | "off" | "on" | "busy";
+export type PushState = "loading" | "unsupported" | "install" | "denied" | "off" | "on" | "busy";
+type State = PushState;
 
 // applicationServerKey wants the raw bytes of the base64url VAPID key
 const keyBytes = (b64: string) => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
-async function current(): Promise<State> {
+/** This device's push state: "install" is an iPhone Safari tab, where push needs a Home Screen install first. */
+export async function pushState(): Promise<State> {
   const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if (iOS && !(navigator as { standalone?: boolean }).standalone) return "install";
   if (!KEY || !("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
@@ -19,35 +21,42 @@ async function current(): Promise<State> {
 }
 
 /** "Turn on notifications" for this browser: registers /sw.js, subscribes, and saves it via /api/push/subscribe. */
-export function PushToggle({ className = "", icon }: { className?: string; icon?: ReactNode }) {
+export function PushToggle({ className = "", icon, label = "Turn on notifications", onChange }: {
+  className?: string; icon?: ReactNode; label?: string; onChange?: (s: State) => void;
+}) {
   const router = useRouter();
   const [state, setState] = useState<State>("loading");
   useEffect(() => {
-    current().then(setState, () => setState("unsupported"));
+    pushState().then(setState, () => setState("unsupported"));
   }, []);
 
   async function toggle() {
     const was = state;
+    // ask before any await: Safari only shows the prompt while the tap's user gesture is still live
+    const permission = was === "on" ? null : Notification.requestPermission();
     setState("busy");
     try {
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      if (was === "on") {
-        const sub = await reg.pushManager.getSubscription();
-        if (sub) {
-          await fetch("/api/push/subscribe", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
-          await sub.unsubscribe();
+      if (!permission || (await permission) === "granted") {
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        if (was === "on") {
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) {
+            await fetch("/api/push/subscribe", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+            await sub.unsubscribe();
+          }
+        } else {
+          const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY!) });
+          const res = await fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) });
+          if (!res.ok) await sub.unsubscribe(); // not saved: don't leave the browser thinking it's on
         }
-      } else {
-        if ((await Notification.requestPermission()) !== "granted") return setState(await current());
-        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY!) });
-        const res = await fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) });
-        if (!res.ok) await sub.unsubscribe(); // not saved: don't leave the browser thinking it's on
+        router.refresh(); // ticks the Get started step
       }
-      router.refresh(); // ticks the Get started step
     } catch (e) {
       console.error("push toggle failed", e);
     }
-    setState(await current().catch(() => "unsupported" as const));
+    const next = await pushState().catch(() => "unsupported" as const);
+    setState(next);
+    onChange?.(next);
   }
 
   if (state === "loading" || state === "unsupported") return null;
@@ -56,7 +65,7 @@ export function PushToggle({ className = "", icon }: { className?: string; icon?
   return (
     <button type="button" onClick={toggle} disabled={state === "busy"} aria-pressed={state === "on"} className={className}>
       {icon}
-      <span className="flex-1">{state === "on" ? "Notifications on — tap to turn off" : state === "busy" ? "One sec…" : "Turn on notifications"}</span>
+      <span className="flex-1">{state === "on" ? "Notifications on — tap to turn off" : state === "busy" ? "One sec…" : label}</span>
     </button>
   );
 }
