@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { and, eq, isNull } from "drizzle-orm";
-import { BadgeCheck, Check, Clock } from "lucide-react";
+import { BadgeCheck, Check, CircleCheck, Clock } from "lucide-react";
 import { db } from "@/db";
 import { licenceSubmission } from "@/db/schema";
 import { requireLanding } from "@/lib/access";
@@ -26,9 +26,11 @@ export default async function LicencePage() {
         <h1 className="text-xl font-bold">Verify your licence</h1>
         <SignOut />
       </div>
-      <p className="mb-5 text-[15px] text-muted">
-        TradeExchange is for licensed electricians only. Upload a clear photo of your electrical licence.
-      </p>
+      {!open && (
+        <p className="mb-5 text-[15px] text-muted">
+          TradeExchange is for licensed electricians only. Upload a clear photo of your electrical licence.
+        </p>
+      )}
       {declineReason !== undefined && (
         <p role="alert" className="mb-5 rounded-[var(--radius-control)] border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
           We couldn&apos;t verify your last photo{declineReason ? `: ${declineReason}` : "."} Please upload a clearer photo of your current licence.
@@ -39,8 +41,17 @@ export default async function LicencePage() {
           {expiredNote}. Upload a photo of your renewed licence and we&apos;ll verify you again within 48 hours.
         </p>
       )}
-      {open && (
-        <ol aria-label="Verification progress" className="mb-6 flex flex-col">
+      {open ? (
+        <>
+        <div role="status" className="mb-6 flex gap-3 rounded-[var(--radius-control)] bg-ok-tint p-4">
+          <CircleCheck aria-hidden className="size-6 flex-none text-ok-strong" />
+          <div>
+            <p className="font-semibold text-ok-strong">Licence received</p>
+            <p className="font-semibold">Your account is under review</p>
+            <p className="text-sm text-muted">We&apos;ll email you when it&apos;s approved — usually within 48 hours.</p>
+          </div>
+        </div>
+        <ol aria-label="Verification progress" className="flex flex-col">
           <Step icon={<Check className="size-4" />} tone="bg-ok text-white" title="Submitted">
             {open.submittedAt.toLocaleDateString("en-AU", { timeZone: "Australia/Perth" })}
           </Step>
@@ -51,8 +62,11 @@ export default async function LicencePage() {
             Sign in to post requests and make offers.
           </Step>
         </ol>
+        </>
+      ) : (
+        // no open submission: first upload, or a declined/expired photo that needs replacing
+        <LicenceForm />
       )}
-      <LicenceForm hasPhoto={!!open} />
     </AuthShell>
   );
 }

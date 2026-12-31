@@ -5,6 +5,7 @@ import { type KeyboardEvent, useActionState, useRef, useState } from "react";
 import { STATES } from "@/lib/states";
 import { SuburbInput } from "../exchange/suburb-form";
 import { Button, Field } from "../ui";
+import { PasswordInput } from "../ui/password-input";
 import { register, type RegisterState } from "./actions";
 
 const initial: RegisterState = { errors: {}, values: {} };
@@ -49,6 +50,7 @@ export function RegisterForm({ inviteCode }: { inviteCode: string }) {
     <Field id={name} label={label} error={errors[name as keyof typeof errors]}>
       <input
         id={name} name={name} type={type} required autoComplete={autoComplete}
+        autoCapitalize={autoComplete === "name" ? "words" : undefined}
         defaultValue={values[name]}
         aria-invalid={!!errors[name as keyof typeof errors]}
         aria-describedby={`${name}-error`}
@@ -74,10 +76,10 @@ export function RegisterForm({ inviteCode }: { inviteCode: string }) {
         {field("name", "Full name", "text", "name")}
         {field("email", "Email", "email", "email")}
         <Field id="password" label="Password (8+ characters)" error={errors.password}>
-          <input
-            id="password" name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password"
+          <PasswordInput
+            id="password" name="password" required minLength={8} maxLength={128} autoComplete="new-password"
             value={password} onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={!!errors.password} aria-describedby="password-error" className="field-input"
+            aria-invalid={!!errors.password} aria-describedby="password-error"
           />
         </Field>
         {field("phone", "Mobile phone", "tel", "tel")}

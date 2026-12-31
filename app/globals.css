@@ -22,6 +22,15 @@
   --color-ok-strong: #196c3c;
   --color-ok-tint: #e3f2e8;
   --color-danger: #b42318;
+  /* request categories: text on its tint / on white (WCAG AA ≥ 4.5) */
+  --color-parts: #1d4f91; /* 6.81 / 8.14 */
+  --color-parts-tint: #e0ecfb;
+  --color-tools: #9a3d0a; /* 5.81 / 6.89 */
+  --color-tools-tint: #fde8d7;
+  --color-equipment: #5b3a9e; /* 6.74 / 8.26 */
+  --color-equipment-tint: #ece5fa;
+  --color-hire: #0f5f58; /* 6.40 / 7.51 */
+  --color-hire-tint: #d9f2ef;
 
   --radius-card: 8px;
   --radius-control: 6px;

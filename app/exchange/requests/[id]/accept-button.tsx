@@ -5,8 +5,8 @@ import { Button } from "../../../ui";
 import { acceptOfferAction } from "./actions";
 
 /** Two-step accept: accepting is final and closes every other offer. */
-export function AcceptButton({ requestId, offerId, label }: { requestId: string; offerId: string; label: string }) {
-  const [state, action, pending] = useActionState(acceptOfferAction.bind(null, requestId, offerId), {});
+export function AcceptButton({ requestId, offerId, label, toThread = false }: { requestId: string; offerId: string; label: string; toThread?: boolean }) {
+  const [state, action, pending] = useActionState(acceptOfferAction.bind(null, requestId, offerId, toThread), {});
   const [confirming, setConfirming] = useState(false);
 
   return (

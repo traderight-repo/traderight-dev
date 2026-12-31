@@ -75,7 +75,8 @@ export type ExchangeEmail =
  * accept). Callers pass offer-received {PRICE, REQUEST}, offer-accepted {REQUEST, BUYER}, offer-closed {REQUEST},
  * offer-reopened {REQUEST}, and exchange-confirm-requested / exchange-completed / exchange-cancelled {REQUEST, OTHER}
  * (OTHER = the other member's first name), and new-message {OTHER, REQUEST, MESSAGE}, with a key unique per event,
- * e.g. `offer-received/${offerId}`. Every kind also gets REQUEST_URL or THREAD_URL (added by notify() in lib/notifications.ts).
+ * e.g. `offer-received/${offerId}`. Wherever REQUEST is passed, QUANTITY (the request's quantity, "1"–"999") is too.
+ * Every kind also gets REQUEST_URL or THREAD_URL (added by notify() in lib/notifications.ts).
  */
 export async function sendExchangeEmail(
   kind: ExchangeEmail,

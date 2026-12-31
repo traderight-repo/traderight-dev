@@ -11,7 +11,7 @@ vi.mock("@/db", () => {
   return { db: { insert, select: fail, update: fail } };
 });
 
-const { notify, notifyNewMessage } = await import("@/lib/notifications");
+const { notify, notifyNewMessage, snippet } = await import("@/lib/notifications");
 const to = { id: "u1", email: "sparky@traderight.test", name: "Test Sparky" };
 const emails = vi.mocked(sendExchangeEmail);
 let log: ReturnType<typeof vi.spyOn>;
@@ -53,4 +53,12 @@ test("notifyNewMessage never throws", async () => {
   await expect(notifyNewMessage("o1", "u1", "hi")).resolves.toBeUndefined();
   expect(log).toHaveBeenCalled();
   expect(emails).not.toHaveBeenCalled();
+});
+
+test("snippet: trims, collapses whitespace, cuts with … only when longer", () => {
+  expect(snippet("  20A MCB clips\n for  the board ")).toBe("20A MCB clips for th…");
+  expect(snippet("20A MCB clips for a board")).toBe("20A MCB clips for a…"); // no space before the …
+  expect(snippet("exactly twenty chars")).toBe("exactly twenty chars");
+  expect(snippet("short")).toBe("short");
+  expect(snippet("abcdef", 3)).toBe("abc…");
 });

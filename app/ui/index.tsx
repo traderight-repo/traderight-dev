@@ -11,6 +11,7 @@ import { Menu } from "./menu";
 import { MarkAllRead, type NotificationItem, NotificationList } from "./notification-list";
 
 export { Toast } from "./toast";
+export { CategoryBadge } from "./category-badge";
 
 export function BrandMark() {
   return (
@@ -86,7 +87,7 @@ const chipTone = {
 const statusChips: Record<"request" | "offer" | "thread", Record<string, [string, keyof typeof chipTone]>> = {
   request: { open: ["Open", "open"], accepted: ["Offer accepted", "progress"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
   offer: { pending: ["Waiting for buyer", "progress"], accepted: ["Accepted", "done"], closed: ["Closed", "over"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
-  thread: { accepted: ["In progress", "progress"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
+  thread: { pending: ["Pending", "progress"], closed: ["Closed", "over"], accepted: ["In progress", "progress"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
 };
 
 /** The one place a request/offer/thread status enum becomes words. */
@@ -182,7 +183,7 @@ export function AppChrome({ user, unreadNotifications, unreadMessages, notificat
                 {unreadNotifications > 0 && <MarkAllRead />}
               </div>
               {notifications.length
-                ? <NotificationList items={notifications} />
+                ? <NotificationList items={notifications} compact />
                 : <p className="px-2 py-8 text-center text-muted">No notifications yet.</p>}
               <Link href="/exchange/notifications" className="mt-1 flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-secondary font-semibold hover:brightness-95">
                 See all

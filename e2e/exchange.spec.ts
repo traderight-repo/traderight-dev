@@ -51,7 +51,7 @@ async function member(browser: Browser, baseURL: string, who: Who, i: number) {
 /** Buyer posts a request; returns its path. */
 async function post(buyer: Page, need: string) {
   await buyer.goto("/exchange/requests/new");
-  await buyer.locator("label", { hasText: /^parts$/ }).click(); // the radio itself is sr-only inside its chip
+  await buyer.locator("label", { hasText: /^Parts$/ }).click(); // the radio itself is sr-only inside its chip
   await buyer.getByLabel("What do you need?").fill(need);
   await buyer.getByRole("button", { name: "Post request" }).click();
   await expect(buyer).toHaveURL(/\/exchange\/requests\/[0-9a-f-]{36}/); // a uuid: [\w-]+ already matches /requests/new
@@ -74,7 +74,8 @@ async function accept(buyer: Page, details: string, sellerName: string) {
   await buyer.reload();
   await buyer.getByRole("listitem").filter({ hasText: details }).getByRole("button", { name: "Accept offer" }).click();
   await buyer.getByRole("button", { name: "Confirm" }).click();
-  await expect(buyer.getByRole("link", { name: `Message ${sellerName}` })).toBeVisible();
+  // every offer has a Message link now, so check the offer itself turned accepted
+  await expect(buyer.getByRole("listitem").filter({ hasText: details })).toContainText("Accepted");
 }
 
 test.describe.configure({ mode: "serial" });
@@ -185,4 +186,39 @@ test("didn't go ahead → buyer reopens → earlier offer pending again → acce
   await accept(buyer, `Bea RCBO ${run}`, "Bea");
   await bea.reload();
   await expect(bea.getByText("Your offer · Accepted")).toBeVisible();
+});
+
+test("chat on a pending offer → buyer accepts from the thread → the other thread turns read-only", async () => {
+  test.setTimeout(240_000);
+  const need = `Need 20A MCB clips ${run}`;
+  const requestUrl = await post(buyer, need);
+  await makeOffer(alfie, need, requestUrl, "40", `Alfie clips ${run}`);
+  await makeOffer(bea, need, requestUrl, "45", `Bea clips ${run}`);
+
+  // the seller negotiates before anything is accepted
+  await alfie.getByRole("link", { name: "Message Bryn" }).click();
+  await expect(alfie.getByText("waiting for Bryn to accept")).toBeVisible();
+  await alfie.getByLabel("Message Bryn").fill(`Can do $35 cash ${run}`);
+  await alfie.getByLabel("Message Bryn").press("Enter");
+  await expect(alfie.getByText(`Can do $35 cash ${run}`)).toBeVisible();
+
+  await buyer.reload();
+  await buyer.getByRole("listitem").filter({ hasText: `Alfie clips ${run}` }).getByRole("link", { name: "Message Alfie" }).click();
+  await expect(buyer.getByText(`Can do $35 cash ${run}`)).toBeVisible({ timeout: 15_000 });
+  await buyer.getByLabel("Message Alfie").fill(`Deal ${run}`);
+  await buyer.getByLabel("Message Alfie").press("Enter");
+  await expect(alfie.getByText(`Deal ${run}`)).toBeVisible({ timeout: 15_000 });
+
+  // accept from the chat: it stays open, now as the accepted exchange
+  await buyer.getByRole("button", { name: "Accept offer" }).click();
+  await buyer.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(buyer.getByRole("button", { name: "Confirm completed" })).toBeVisible();
+  await expect(buyer).toHaveURL(/\/exchange\/threads\//);
+
+  // Bea's offer closed; her chat is read-only
+  await bea.reload();
+  await expect(bea.getByText("Closed — the buyer chose another offer")).toBeVisible();
+  await bea.getByRole("link", { name: "Open chat" }).click();
+  await expect(bea.getByText("This request went to another offer.")).toBeVisible();
+  await expect(bea.getByLabel("Message Bryn")).toHaveCount(0);
 });

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { requireLanding } from "@/lib/access";
+import { CATEGORY, isCategory } from "@/lib/categories";
 import { formatPrice, getRequestForViewer } from "@/lib/exchange";
 import { Avatar, Card, StatusChip, Toast, VerifiedBadge } from "../../../ui";
 import { ago, PostCard } from "../../feed";
@@ -21,7 +22,8 @@ const STATUS_TEXT: Record<string, string> = {
   pending: "Waiting for the buyer", accepted: "Accepted", closed: "Closed — the buyer chose another offer",
   completed: "Completed", cancelled: "Didn't go ahead",
 };
-const IN_THREAD = ["accepted", "completed", "cancelled"]; // offers with a chat
+// every offer has a chat; these are the ones still taking messages (pending: talk it over before accepting)
+const chatOpen = (status: string) => status === "pending" || status === "accepted";
 const memberLink = "-my-3 inline-block py-3 underline-offset-2 hover:underline md:my-0 md:py-0"; // 44px tap height on phones, no layout shift
 const messageLink = "inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] bg-secondary px-3 text-sm font-semibold text-navy hover:brightness-95 md:min-h-9";
 
@@ -38,7 +40,7 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
   return (
     <div className="mx-auto flex max-w-[680px] flex-col gap-4">
       <Link href="/exchange" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted hover:text-navy">← Back to Discover</Link>
-      <h1 className="sr-only">{req.category} wanted</h1>
+      <h1 className="sr-only">{isCategory(req.category) ? CATEGORY[req.category].label : "Request"} wanted{req.quantity > 1 && ` (Qty ${req.quantity})`}</h1>
 
       <PostCard
         post={req}
@@ -83,12 +85,10 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
                   {open && o.status === "pending" && (
                     <AcceptButton requestId={req.id} offerId={o.id} label={`${formatPrice(o.priceCents)} from ${o.sellerFirstName}`} />
                   )}
-                  {IN_THREAD.includes(o.status) && (
-                    <Link href={`/exchange/threads/${o.id}`} className={messageLink}>
-                      <MessageCircle aria-hidden className="size-4" />
-                      {o.status === "accepted" ? `Message ${o.sellerFirstName}` : "Open chat"}
-                    </Link>
-                  )}
+                  <Link href={`/exchange/threads/${o.id}`} className={messageLink}>
+                    <MessageCircle aria-hidden className="size-4" />
+                    {chatOpen(o.status) ? `Message ${o.sellerFirstName}` : "Open chat"}
+                  </Link>
                   <div className="ml-auto"><Report type="offer" id={o.id} what={`${o.sellerFirstName}'s offer`} /></div>
                 </OfferComment>
               ))}
@@ -102,12 +102,10 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
               offer={mine} name="You"
               meta={<span>Your offer · {mine.status === "closed" && req.closedAt ? "Closed — the buyer closed this request" : STATUS_TEXT[mine.status]}</span>}
             >
-              {IN_THREAD.includes(mine.status) && (
-                <Link href={`/exchange/threads/${mine.id}`} className={messageLink}>
-                  <MessageCircle aria-hidden className="size-4" />
-                  {mine.status === "accepted" ? `Message ${req.buyerFirstName}` : "Open chat"}
-                </Link>
-              )}
+              <Link href={`/exchange/threads/${mine.id}`} className={messageLink}>
+                <MessageCircle aria-hidden className="size-4" />
+                {chatOpen(mine.status) ? `Message ${req.buyerFirstName}` : "Open chat"}
+              </Link>
             </OfferComment>
           </ul>
         </Card>

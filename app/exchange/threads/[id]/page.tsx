@@ -8,6 +8,7 @@ import { Avatar, VerifiedBadge } from "../../../ui";
 import { LocalTime } from "../../../ui/local-time";
 import { Report } from "../../../ui/report";
 import { Stars } from "../../member-stats";
+import { AcceptButton } from "../../requests/[id]/accept-button";
 import { Chat } from "./chat";
 import { Completion } from "./completion";
 import { ReviewForm } from "./review-form";
@@ -55,6 +56,20 @@ export default async function ThreadPage({ params }: PageProps<"/exchange/thread
 
         {/* pinned under the header so the latest messages and the composer stay above the fold on phones */}
         <section aria-label="Exchange status" className="border-b border-line bg-paper px-3 py-2 text-sm">
+          {status === "pending" && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="min-w-0 flex-1 basis-48">
+                <span className="font-semibold">Offer of {formatPrice(offer.priceCents)}</span>
+                {canSend ? (isBuyer ? " — ask anything before you accept." : ` — waiting for ${name} to accept.`) : " — this request is no longer taking offers."}
+              </p>
+              {isBuyer && canSend && (
+                <AcceptButton requestId={request.id} offerId={offer.id} toThread label={`${formatPrice(offer.priceCents)} from ${name}`} />
+              )}
+            </div>
+          )}
+          {status === "closed" && (
+            <p>{request.closedByBuyer ? "This request was closed." : "This request went to another offer."}</p>
+          )}
           {status === "accepted" && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <p className="min-w-0 flex-1 basis-48">
@@ -89,7 +104,7 @@ export default async function ThreadPage({ params }: PageProps<"/exchange/thread
         </section>
 
         <Chat offerId={offer.id} userId={user.id} otherName={name} otherImage={other.image} initial={thread.messages}
-          seenByOther={thread.seenByOther} readOnly={canSend ? undefined : "This exchange didn't go ahead. The chat is read-only."} />
+          seenByOther={thread.seenByOther} readOnly={canSend ? undefined : status === "cancelled" ? "This exchange didn't go ahead. The chat is read-only." : "The chat is read-only."} />
       </div>
       <div className="mt-2 text-right"><Report type="exchange" id={offer.id} what="this exchange" label="Report a problem" /></div>
     </div>
