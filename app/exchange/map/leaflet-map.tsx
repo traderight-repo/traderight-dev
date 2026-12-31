@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import L from "leaflet";
 import Link from "next/link";
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { CategoryBadge } from "../../ui/category-badge";
 import type { MapProps } from "./map-view";
 
 // divIcons avoid Leaflet's default marker images, which bundlers don't resolve
@@ -45,7 +46,7 @@ export default function LeafletMap({ home, radiusKm, pins }: MapProps) {
             <strong>{p.suburb}</strong> · {p.distanceKm.toFixed(1)} km
             <ul style={{ margin: "6px 0 0", padding: 0, listStyle: "none" }}>
               {p.requests.map((q) => (
-                <li key={q.id}><Link href={`/exchange/requests/${q.id}`}>{q.description}</Link></li>
+                <li key={q.id} style={{ marginTop: 4 }}><CategoryBadge category={q.category} /> <Link href={`/exchange/requests/${q.id}`}>{q.description}</Link></li>
               ))}
             </ul>
           </Popup>

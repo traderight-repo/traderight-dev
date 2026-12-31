@@ -51,7 +51,7 @@ async function member(browser: Browser, baseURL: string, who: Who, i: number) {
 /** Buyer posts a request; returns its path. */
 async function post(buyer: Page, need: string) {
   await buyer.goto("/exchange/requests/new");
-  await buyer.locator("label", { hasText: /^parts$/ }).click(); // the radio itself is sr-only inside its chip
+  await buyer.locator("label", { hasText: /^Parts$/ }).click(); // the radio itself is sr-only inside its chip
   await buyer.getByLabel("What do you need?").fill(need);
   await buyer.getByRole("button", { name: "Post request" }).click();
   await expect(buyer).toHaveURL(/\/exchange\/requests\/[0-9a-f-]{36}/); // a uuid: [\w-]+ already matches /requests/new

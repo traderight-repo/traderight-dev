@@ -11,6 +11,7 @@ import { Menu } from "./menu";
 import { MarkAllRead, type NotificationItem, NotificationList } from "./notification-list";
 
 export { Toast } from "./toast";
+export { CategoryBadge } from "./category-badge";
 
 export function BrandMark() {
   return (
@@ -182,7 +183,7 @@ export function AppChrome({ user, unreadNotifications, unreadMessages, notificat
                 {unreadNotifications > 0 && <MarkAllRead />}
               </div>
               {notifications.length
-                ? <NotificationList items={notifications} />
+                ? <NotificationList items={notifications} compact />
                 : <p className="px-2 py-8 text-center text-muted">No notifications yet.</p>}
               <Link href="/exchange/notifications" className="mt-1 flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-secondary font-semibold hover:brightness-95">
                 See all

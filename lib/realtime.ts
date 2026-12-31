@@ -30,7 +30,7 @@ export async function notifyThread(
   }
 }
 
-export type NotificationEvent = { id: string; kind: string; title: string; href: string; createdAt: Date | string };
+export type NotificationEvent = { id: string; kind: string; title: string; href: string; category?: string | null; createdAt: Date | string };
 
 /** Push a new (or refreshed) notification to `private-user-<id>`, event `notification`. Never throws: the row is already saved. */
 export async function notifyUser(userId: string, n: NotificationEvent): Promise<void> {

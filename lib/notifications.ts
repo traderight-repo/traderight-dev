@@ -17,7 +17,7 @@ export const appUrl = (path: string) => `${process.env.BETTER_AUTH_URL}${path}`;
 const urlVar = (href: string) =>
   href.startsWith("/exchange/threads/") ? "THREAD_URL" : href.startsWith("/exchange/requests/") ? "REQUEST_URL" : href === "/licence" ? "LICENCE_URL" : "APP_URL";
 
-const EVENT = { id: notification.id, kind: notification.kind, title: notification.title, href: notification.href, createdAt: notification.createdAt };
+const EVENT = { id: notification.id, kind: notification.kind, title: notification.title, href: notification.href, category: notification.category, createdAt: notification.createdAt };
 
 /**
  * Records an in-app notification, pushes it live on `private-user-<id>` (event `notification`), and sends the `kind`
@@ -26,10 +26,10 @@ const EVENT = { id: notification.id, kind: notification.kind, title: notificatio
 export async function notify(
   to: Member,
   kind: NotificationKind,
-  opts: { title: string; href: string; emailVars?: Record<string, string>; emailKey?: string; email?: boolean },
+  opts: { title: string; href: string; category?: string; emailVars?: Record<string, string>; emailKey?: string; email?: boolean },
 ): Promise<void> {
   try {
-    const [n] = await db.insert(notification).values({ userId: to.id, kind, title: opts.title, href: opts.href }).returning(EVENT);
+    const [n] = await db.insert(notification).values({ userId: to.id, kind, title: opts.title, href: opts.href, category: opts.category }).returning(EVENT);
     await notifyUser(to.id, n);
   } catch (e) {
     console.error("notification failed", kind, to.id, e);
@@ -63,7 +63,10 @@ const MESSAGE_EMAIL_GAP = sql`now() - interval '30 minutes'`;
  */
 export async function notifyNewMessage(offerId: string, senderId: string, body: string): Promise<void> {
   try {
-    const [t] = await db.select({ sellerId: offer.sellerId, buyerId: exchangeRequest.buyerId, description: exchangeRequest.description })
+    const [t] = await db.select({
+      sellerId: offer.sellerId, buyerId: exchangeRequest.buyerId, description: exchangeRequest.description,
+      category: exchangeRequest.category, quantity: exchangeRequest.quantity,
+    })
       .from(offer).innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id)).where(eq(offer.id, offerId));
     if (!t || (senderId !== t.buyerId && senderId !== t.sellerId)) return;
     const toBuyer = senderId === t.sellerId;
@@ -77,7 +80,7 @@ export async function notifyNewMessage(offerId: string, senderId: string, body: 
 
     const unreadOfThread = and(eq(notification.userId, to.id), eq(notification.kind, "new-message"), eq(notification.href, href), isNull(notification.readAt));
     let [n] = await db.update(notification).set({ title, createdAt: sql`now()` }).where(unreadOfThread).returning(EVENT);
-    if (!n) [n] = await db.insert(notification).values({ userId: to.id, kind: "new-message", title, href }).returning(EVENT);
+    if (!n) [n] = await db.insert(notification).values({ userId: to.id, kind: "new-message", title, href, category: t.category }).returning(EVENT);
     await notifyUser(to.id, n);
 
     const col = toBuyer ? offer.buyerMessageEmailAt : offer.sellerMessageEmailAt;
@@ -85,7 +88,7 @@ export async function notifyNewMessage(offerId: string, senderId: string, body: 
       .where(and(eq(offer.id, offerId), or(isNull(col), lt(col, MESSAGE_EMAIL_GAP)))).returning({ id: offer.id });
     if (!claimed.length) return;
     await sendExchangeEmail("new-message", to, {
-      OTHER: other, REQUEST: t.description,
+      OTHER: other, REQUEST: t.description, QUANTITY: String(t.quantity),
       MESSAGE: body.length > 140 ? body.slice(0, 139) + "…" : body,
       THREAD_URL: appUrl(href),
     }, `new-message/${offerId}/${to.id}/${Date.now()}`);

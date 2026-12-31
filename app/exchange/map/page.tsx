@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireLanding } from "@/lib/access";
 import { listFeed } from "@/lib/exchange";
+import { CategoryBadge } from "../../ui";
 import { CategoryChips, feedParams, FilterRow, plural } from "../feed";
 import { RadiusControl } from "../radius";
 import { SuburbPrompt } from "../suburb-form";
@@ -45,7 +46,9 @@ export default async function MapPage({ searchParams }: PageProps<"/exchange/map
               <li key={q.id}>
                 <Link href={`/exchange/requests/${q.id}`} className="block rounded-[var(--radius-control)] px-2 py-1.5 hover:bg-surface-hover">
                   <span className="block truncate text-sm font-semibold">{q.description}</span>
-                  <span className="text-xs text-muted">{p.suburb} · {p.distanceKm.toFixed(1)} km</span>
+                  <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                    <CategoryBadge category={q.category} />{p.suburb} · {p.distanceKm.toFixed(1)} km
+                  </span>
                 </Link>
               </li>
             )))}

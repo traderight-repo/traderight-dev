@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireLanding } from "@/lib/access";
 import { perthTime } from "@/lib/admin";
+import { CATEGORY, isCategory } from "@/lib/categories";
 import { reportDetail, type ReportDetail } from "@/lib/moderation";
 import { Card, Toast } from "../../../ui";
 import { AdminShell } from "../../shell";
@@ -28,7 +29,7 @@ function Target({ target }: { target: ReportDetail["target"] }) {
   switch (target.kind) {
     case "request": {
       const r = target.request;
-      return <Fields rows={[["Description", r.description], ["Category", r.category], ["Part number", r.partNumber], ["Suburb", r.suburb],
+      return <Fields rows={[["Description", r.description], ["Category", isCategory(r.category) ? CATEGORY[r.category].label : r.category], ["Part number", r.partNumber], ["Suburb", r.suburb],
         ["Status", r.status], ["Posted (Perth)", perthTime(r.createdAt)], ["Visibility", hidden(r.hiddenAt)]]} />;
     }
     case "offer": {

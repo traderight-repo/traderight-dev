@@ -3,13 +3,14 @@
 import { type ChangeEvent, useActionState, useState } from "react";
 import Link from "next/link";
 import { ImagePlus } from "lucide-react";
+import { CATEGORIES, CATEGORY } from "@/lib/categories";
 import { shrink } from "@/lib/shrink-image";
 import { Button, Field } from "../../../ui";
 import { type PostState, postRequest } from "./actions";
 
 const initial: PostState = { errors: {}, values: {} };
 
-export function PostForm({ categories }: { categories: readonly string[] }) {
+export function PostForm() {
   const [state, action, pending] = useActionState(postRequest, initial);
   const { errors, values } = state;
   const [preparing, setPreparing] = useState(false);
@@ -44,22 +45,34 @@ export function PostForm({ categories }: { categories: readonly string[] }) {
       <fieldset className="flex flex-col gap-1.5" aria-describedby="category-error">
         <legend className="field-label mb-1.5">Category</legend>
         <div className="flex flex-wrap gap-2">
-          {categories.map((c) => (
-            <label key={c} className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-secondary px-4 text-sm font-semibold capitalize hover:brightness-95 has-checked:bg-navy has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-navy md:min-h-9">
-              <input type="radio" name="category" value={c} required defaultChecked={values.category === c} className="sr-only" />
-              {c}
-            </label>
-          ))}
+          {CATEGORIES.map((c) => {
+            const { label, Icon, accent } = CATEGORY[c];
+            return (
+              <label key={c} className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-semibold hover:brightness-95 has-checked:bg-navy has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-navy md:min-h-9 ${accent}`}>
+                <input type="radio" name="category" value={c} required defaultChecked={values.category === c} className="sr-only" />
+                <Icon aria-hidden className="size-4" />
+                {label}
+              </label>
+            );
+          })}
         </div>
         <p id="category-error" className="field-error" aria-live="polite">{errors.category}</p>
       </fieldset>
 
-      <Field id="partNumber" label="Part number (optional)" error={errors.partNumber}>
-        <input
-          id="partNumber" name="partNumber" maxLength={60} defaultValue={values.partNumber} placeholder="e.g. 6242Y-2.5"
-          aria-invalid={!!errors.partNumber} aria-describedby="partNumber-error" className="field-input font-mono"
-        />
-      </Field>
+      <div className="grid grid-cols-[1fr_7rem] items-start gap-3">
+        <Field id="partNumber" label="Part number (optional)" error={errors.partNumber}>
+          <input
+            id="partNumber" name="partNumber" maxLength={60} defaultValue={values.partNumber} placeholder="e.g. 6242Y-2.5"
+            aria-invalid={!!errors.partNumber} aria-describedby="partNumber-error" className="field-input font-mono"
+          />
+        </Field>
+        <Field id="quantity" label="Quantity" error={errors.quantity}>
+          <input
+            id="quantity" name="quantity" type="number" inputMode="numeric" min={1} max={999} step={1} required
+            defaultValue={values.quantity || "1"} aria-invalid={!!errors.quantity} aria-describedby="quantity-error" className="field-input min-h-11"
+          />
+        </Field>
+      </div>
 
       <Field id="description" label="What do you need?" error={errors.description}>
         <textarea

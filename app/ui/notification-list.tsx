@@ -1,6 +1,8 @@
 import { Ban, BadgeCheck, Bell, CheckCircle2, ClipboardCheck, Handshake, type LucideIcon, MessageCircle, RotateCcw, Tag, XCircle } from "lucide-react";
 import { markAllRead, openNotification } from "../exchange/notifications/actions";
 import { timeAgo } from "../exchange/notifications/format";
+import { CATEGORY, isCategory } from "@/lib/categories";
+import { CategoryBadge } from "./category-badge";
 
 const ICONS: Record<string, LucideIcon> = {
   "offer-received": Tag,
@@ -14,15 +16,19 @@ const ICONS: Record<string, LucideIcon> = {
   "licence-approved": BadgeCheck,
 };
 
-export type NotificationItem = { id: string; kind: string; title: string; href: string; createdAt: Date; readAt: Date | null };
+export type NotificationItem = { id: string; kind: string; title: string; href: string; category?: string | null; createdAt: Date; readAt: Date | null };
 
-/** FB-style rows: icon, title, relative time, unread tint + dot. Clicking marks it read and opens its link. */
-export function NotificationList({ items }: { items: NotificationItem[] }) {
+/**
+ * FB-style rows: icon, title, category, relative time, unread tint + dot. Clicking marks it read and opens its link.
+ * `compact` (the bell dropdown) shows the category as its icon only.
+ */
+export function NotificationList({ items, compact = false }: { items: NotificationItem[]; compact?: boolean }) {
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((n) => {
         const Icon = ICONS[n.kind] ?? Bell;
         const unread = !n.readAt;
+        const cat = isCategory(n.category) ? CATEGORY[n.category] : null;
         return (
           <li key={n.id}>
             <form action={openNotification}>
@@ -34,7 +40,12 @@ export function NotificationList({ items }: { items: NotificationItem[] }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block text-[15px] leading-snug ${unread ? "font-semibold" : ""}`}>{n.title}</span>
-                  <span className={`block text-[13px] ${unread ? "font-semibold text-navy" : "text-muted"}`}>
+                  <span className={`flex items-center gap-2 text-[13px] ${unread ? "font-semibold text-navy" : "text-muted"}`}>
+                    {cat && (compact
+                      ? <span title={cat.label} className={`inline-flex size-5 items-center justify-center rounded-full ${cat.accent}`}>
+                          <cat.Icon aria-hidden className="size-3" /><span className="sr-only">{cat.label}</span>
+                        </span>
+                      : <CategoryBadge category={n.category} />)}
                     <time dateTime={n.createdAt.toISOString()}>{timeAgo(n.createdAt)}</time>
                   </span>
                 </span>

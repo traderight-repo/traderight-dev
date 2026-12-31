@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { requireLanding } from "@/lib/access";
+import { CATEGORY, isCategory } from "@/lib/categories";
 import { formatPrice, getRequestForViewer } from "@/lib/exchange";
 import { Avatar, Card, StatusChip, Toast, VerifiedBadge } from "../../../ui";
 import { ago, PostCard } from "../../feed";
@@ -39,7 +40,7 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
   return (
     <div className="mx-auto flex max-w-[680px] flex-col gap-4">
       <Link href="/exchange" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted hover:text-navy">← Back to Discover</Link>
-      <h1 className="sr-only">{req.category} wanted</h1>
+      <h1 className="sr-only">{isCategory(req.category) ? CATEGORY[req.category].label : "Request"} wanted{req.quantity > 1 && ` (Qty ${req.quantity})`}</h1>
 
       <PostCard
         post={req}

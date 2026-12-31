@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CATEGORIES, type Category, DEFAULT_RADIUS_KM } from "@/lib/exchange";
-import { Avatar, VerifiedBadge } from "../ui";
+import { CATEGORIES, CATEGORY, type Category, isCategory } from "@/lib/categories";
+import { DEFAULT_RADIUS_KM } from "@/lib/exchange";
+import { Avatar, CategoryBadge, VerifiedBadge } from "../ui";
 
 /** `r` (1–50 km, default 15), `c` (a category) and `page` (1–100, default 1) from Discover/Map searchParams. */
 export function feedParams(sp: Record<string, string | string[] | undefined>) {
   const n = Math.round(Number(sp.r));
   const r = Number.isFinite(n) && sp.r ? Math.min(50, Math.max(1, n)) : DEFAULT_RADIUS_KM;
-  const c = (CATEGORIES as readonly unknown[]).includes(sp.c) ? (sp.c as Category) : undefined;
+  const c = isCategory(sp.c) ? sp.c : undefined;
   const p = Number(sp.page);
   const page = Number.isInteger(p) && p >= 1 && p <= 100 ? p : 1;
   return { r, c, page };
@@ -15,22 +16,24 @@ export function feedParams(sp: Record<string, string | string[] | undefined>) {
 
 /** Category chips: one row, scrolled sideways by the parent `FilterRow` on phones. */
 export function CategoryChips({ path, r, c }: { path: string; r: number; c?: Category }) {
-  const chip = (value: Category | undefined, label: string) => {
+  const chip = (value: Category | undefined) => {
     const current = value === c;
+    const cat = value && CATEGORY[value];
     return (
       <Link
-        key={label} href={`${path}?${new URLSearchParams({ r: String(r), ...(value && { c: value }) })}`} scroll={false}
+        key={value ?? "all"} href={`${path}?${new URLSearchParams({ r: String(r), ...(value && { c: value }) })}`} scroll={false}
         aria-current={current ? "page" : undefined}
-        className={`inline-flex min-h-11 flex-none items-center rounded-full px-3.5 py-1.5 text-sm font-semibold capitalize md:min-h-9 ${current ? "bg-navy text-white" : "bg-secondary text-navy hover:brightness-95"}`}
+        className={`inline-flex min-h-11 flex-none items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold md:min-h-9 ${current ? "bg-navy text-white" : `${cat ? cat.accent : "bg-secondary text-navy"} hover:brightness-95`}`}
       >
-        {label}
+        {cat && <cat.Icon aria-hidden className="size-4" />}
+        {cat ? cat.label : "All"}
       </Link>
     );
   };
   return (
     <nav aria-label="Category" className="flex flex-none gap-2">
-      {chip(undefined, "All")}
-      {CATEGORIES.map((cat) => chip(cat, cat))}
+      {chip(undefined)}
+      {CATEGORIES.map(chip)}
     </nav>
   );
 }
@@ -50,7 +53,7 @@ export function ago(date: Date, suffix = " ago") {
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 type Post = {
-  category: string; partNumber: string | null; description: string; photoUrl: string | null; suburb: string;
+  category: string; partNumber: string | null; quantity: number; description: string; photoUrl: string | null; suburb: string;
   createdAt: Date; buyerFirstName: string; buyerImage: string | null; distanceKm?: number;
 };
 
@@ -64,7 +67,7 @@ export function PostCard({ post: p, href, name, aside, children }: { post: Post;
       <p className={`px-4 pb-3 text-[15px] leading-relaxed whitespace-pre-line ${href ? "line-clamp-4" : ""}`}>{p.description}</p>
       {p.photoUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- public blob URL, no next/image remote config needed
-        <img src={p.photoUrl} alt={`Photo for this ${p.category} request`} loading="lazy" className="max-h-[560px] w-full bg-secondary object-cover" />
+        <img src={p.photoUrl} alt={`Photo for this ${isCategory(p.category) ? CATEGORY[p.category].label.toLowerCase() : ""} request`} loading="lazy" className="max-h-[560px] w-full bg-secondary object-cover" />
       )}
     </>
   );
@@ -81,7 +84,8 @@ export function PostCard({ post: p, href, name, aside, children }: { post: Post;
         {aside}
       </header>
       <p className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs">
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 font-semibold capitalize">{p.category}</span>
+        <CategoryBadge category={p.category} />
+        {p.quantity > 1 && <span className="font-semibold">Qty {p.quantity}</span>}
         {p.partNumber && <span className="font-mono text-muted">{p.partNumber}</span>}
       </p>
       {href ? <Link href={href} className="block hover:bg-surface-hover">{body}</Link> : body}

@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index, doublePrecision, integer, uniqueIndex, unique, date } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, index, doublePrecision, integer, uniqueIndex, unique, date, check } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -152,6 +152,7 @@ export const exchangeRequest = pgTable(
     category: text("category").notNull(), // parts | tools | equipment | hire
     partNumber: text("part_number"),
     description: text("description").notNull(),
+    quantity: integer("quantity").notNull().default(1),
     photoUrl: text("photo_url"),
     region: text("region").notNull(), // kept for admin filtering
     suburb: text("suburb").notNull(),
@@ -164,7 +165,10 @@ export const exchangeRequest = pgTable(
     closedAt: timestamp("closed_at"), // set when the buyer closed it; such a request can't be reopened
     hiddenAt: timestamp("hidden_at"), // hidden by an admin
   },
-  (t) => [index("exchange_request_status_createdAt_idx").on(t.status, t.createdAt)],
+  (t) => [
+    index("exchange_request_status_createdAt_idx").on(t.status, t.createdAt),
+    check("exchange_request_quantity_range", sql`${t.quantity} between 1 and 999`),
+  ],
 );
 
 export const offer = pgTable(
@@ -300,6 +304,7 @@ export const notification = pgTable(
     kind: text("kind").notNull(),
     title: text("title").notNull(),
     href: text("href").notNull(), // app path, e.g. /exchange/threads/<offerId>
+    category: text("category"), // the request's category, for offer/request notifications
     createdAt: timestamp("created_at").defaultNow().notNull(),
     readAt: timestamp("read_at"),
   },

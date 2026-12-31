@@ -6,7 +6,7 @@ import { auth } from "@/lib/auth";
 import { createRequest, requireVerified } from "@/lib/exchange";
 import { deleteRequestPhoto, putRequestPhoto } from "@/lib/storage";
 
-type FieldName = "category" | "partNumber" | "description" | "photo" | "form";
+type FieldName = "category" | "partNumber" | "quantity" | "description" | "photo" | "form";
 export type PostState = { errors: Partial<Record<FieldName, string>>; values: Record<string, string>; needsSuburb?: boolean };
 
 // createRequest returns one message; route it to the field it's about
@@ -14,12 +14,13 @@ const fieldFor = (error: string): FieldName =>
   error.startsWith("Choose a category") ? "category"
   : error.startsWith("Describe") ? "description"
   : error.startsWith("Part number") ? "partNumber"
+  : error.startsWith("Quantity") ? "quantity"
   : error.includes("photo") ? "photo"
   : "form";
 
 export async function postRequest(_prev: PostState, formData: FormData): Promise<PostState> {
   const get = (f: string) => String(formData.get(f) ?? "");
-  const values = { category: get("category"), partNumber: get("partNumber"), description: get("description") };
+  const values = { category: get("category"), partNumber: get("partNumber"), quantity: get("quantity"), description: get("description") };
   let result;
   try {
     result = await save(formData, values);
@@ -31,7 +32,7 @@ export async function postRequest(_prev: PostState, formData: FormData): Promise
   redirect(`/exchange/requests/${result.id}?toast=Request+posted`);
 }
 
-async function save(formData: FormData, values: { category: string; partNumber: string; description: string }): Promise<PostState | { id: string }> {
+async function save(formData: FormData, values: { category: string; partNumber: string; quantity: string; description: string }): Promise<PostState | { id: string }> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return { errors: { form: "Your session has expired. Please sign in again." }, values };
 

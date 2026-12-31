@@ -50,6 +50,13 @@
       "when": 1798540441326,
       "tag": "0006_fluffy_vance_astro",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798715887454,
+      "tag": "0007_youthful_demogoblin",
+      "breakpoints": true
     }
   ]
 }

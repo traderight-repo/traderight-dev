@@ -6,12 +6,12 @@ import { inBackground, notify, notifyNewMessage, snippet } from "@/lib/notificat
 import { avatarSrc, requestPhotoSrc } from "@/lib/photos";
 import { notifyThread } from "@/lib/realtime";
 import { findSuburb } from "@/lib/suburbs";
+import { CATEGORIES, type Category, isCategory } from "@/lib/categories";
 
 // Exchange business rules. Writes return an error message (or null); reads never expose another member's
 // email or phone, only their first name and suburb.
 
-export const CATEGORIES = ["parts", "tools", "equipment", "hire"] as const;
-export type Category = (typeof CATEGORIES)[number];
+export { CATEGORIES, type Category };
 
 export const DEFAULT_RADIUS_KM = 15;
 const NOT_VERIFIED = "Only verified members can do that.";
@@ -20,6 +20,17 @@ const NOT_ACTIVE = "This exchange is no longer active.";
 
 const firstName = (name: unknown) => sql<string>`split_part(${name}, ' ', 1)`;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/** "3" → 3; null unless a whole number from 1 to 999. Blank or missing means 1. */
+export function parseQuantity(input: unknown): number | null {
+  const s = input == null ? "" : str(String(input));
+  if (!s) return 1;
+  return /^\d{1,3}$/.test(s) && Number(s) >= 1 ? Number(s) : null;
+}
+
+// request columns every offer/request notification needs: category for the bell, REQUEST/QUANTITY for the email
+const ABOUT = { description: exchangeRequest.description, quantity: exchangeRequest.quantity, category: exchangeRequest.category };
+const reqVars = (r: { description: string; quantity: number }) => ({ REQUEST: r.description, QUANTITY: String(r.quantity) });
 
 /** "45", "$45.50", "1,000" → cents; null unless $1–$1,000,000 with at most 2 decimals. */
 export function parsePrice(input: unknown): number | null {
@@ -62,22 +73,24 @@ const PHOTO_URL = /^https:\/\/[a-z0-9]+\.private\.blob\.vercel-storage\.com\/req
  */
 export async function createRequest(
   userId: string,
-  input: { category: unknown; description: unknown; partNumber?: unknown; photoUrl?: string | null; id?: string },
+  input: { category: unknown; description: unknown; quantity?: unknown; partNumber?: unknown; photoUrl?: string | null; id?: string },
 ): Promise<{ id: string } | { error: string }> {
   const buyer = await verifiedMember(userId);
   if (!buyer) return { error: NOT_VERIFIED };
   if (!buyer.homeSuburb || buyer.homeLat == null || buyer.homeLng == null) return { error: "Set your suburb first." };
   const category = str(input.category);
-  if (!(CATEGORIES as readonly string[]).includes(category)) return { error: "Choose a category." };
+  if (!isCategory(category)) return { error: "Choose a category." };
   const description = str(input.description);
   if (description.length < 5 || description.length > 1000) return { error: "Describe what you need in 5 to 1000 characters." };
+  const quantity = parseQuantity(input.quantity);
+  if (quantity == null) return { error: "Quantity must be a whole number from 1 to 999." };
   const partNumber = str(input.partNumber);
   if (partNumber.length > 60) return { error: "Part number is too long (60 characters max)." };
   if (input.photoUrl && !PHOTO_URL.test(input.photoUrl)) return { error: "That photo couldn't be used. Try again." };
 
   const [row] = await db.insert(exchangeRequest).values({
     ...(input.id && { id: input.id }),
-    buyerId: userId, category, description, partNumber: partNumber || null, photoUrl: input.photoUrl || null,
+    buyerId: userId, category, description, quantity, partNumber: partNumber || null, photoUrl: input.photoUrl || null,
     region: buyer.homeRegion, suburb: buyer.homeSuburb, lat: buyer.homeLat, lng: buyer.homeLng,
   }).returning({ id: exchangeRequest.id });
   return { id: row.id };
@@ -95,7 +108,7 @@ export async function makeOffer(
 ): Promise<string | null> {
   if (!(await verifiedMember(sellerId))) return NOT_VERIFIED;
   const [req] = await db.select({
-    buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, description: exchangeRequest.description, hiddenAt: exchangeRequest.hiddenAt,
+    buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, hiddenAt: exchangeRequest.hiddenAt, ...ABOUT,
   }).from(exchangeRequest).where(eq(exchangeRequest.id, requestId));
   if (!req || req.hiddenAt) return "Request not found.";
   if (req.buyerId === sellerId) return "You can't make an offer on your own request.";
@@ -118,8 +131,8 @@ export async function makeOffer(
   const [buyer] = await db.select({ id: user.id, email: user.email, name: user.name }).from(user).where(eq(user.id, req.buyerId));
   // after commit; never throws
   if (buyer) await notify(buyer, "offer-received", {
-    title: `New offer of ${formatPrice(priceCents)} on "${snippet(req.description)}"`, href: `/exchange/requests/${requestId}`,
-    emailVars: { PRICE: formatPrice(priceCents), REQUEST: req.description }, emailKey: `offer-received/${offerId}`,
+    title: `New offer of ${formatPrice(priceCents)} on "${snippet(req.description)}"`, href: `/exchange/requests/${requestId}`, category: req.category,
+    emailVars: { PRICE: formatPrice(priceCents), ...reqVars(req) }, emailKey: `offer-received/${offerId}`,
   });
   return null;
 }
@@ -130,7 +143,7 @@ export async function acceptOffer(buyerId: string, offerId: string): Promise<str
   if (!buyer) return NOT_VERIFIED;
   const [o] = await db.select({
     requestId: offer.requestId, status: offer.status, buyerId: exchangeRequest.buyerId,
-    requestStatus: exchangeRequest.status, description: exchangeRequest.description, hiddenAt: offer.hiddenAt,
+    requestStatus: exchangeRequest.status, hiddenAt: offer.hiddenAt, ...ABOUT,
   }).from(offer).innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id)).where(eq(offer.id, offerId));
   if (!o || o.buyerId !== buyerId) return "Offer not found.";
   if (o.requestStatus !== "open") return ALREADY_ACCEPTED;
@@ -161,15 +174,15 @@ export async function acceptOffer(buyerId: string, offerId: string): Promise<str
     .where(inArray(user.id, sellerIds))).map((s) => [s.id, s]));
   const winner = sellers.get(accepted[0].sellerId);
   if (winner) await notify(winner, "offer-accepted", {
-    title: `${first(buyer.name)} accepted your offer on "${snippet(o.description)}"`, href: `/exchange/threads/${offerId}`,
-    emailVars: { REQUEST: o.description, BUYER: first(buyer.name) }, emailKey: `offer-accepted/${offerId}`,
+    title: `${first(buyer.name)} accepted your offer on "${snippet(o.description)}"`, href: `/exchange/threads/${offerId}`, category: o.category,
+    emailVars: { ...reqVars(o), BUYER: first(buyer.name) }, emailKey: `offer-accepted/${offerId}`,
   });
   for (const c of closed) {
     const s = sellers.get(c.sellerId);
     // keyed per decision: a revived offer can be closed again by a later accept
     if (s) await notify(s, "offer-closed", {
-      title: `The request "${snippet(o.description)}" went to another offer`, href: `/exchange/requests/${o.requestId}`,
-      emailVars: { REQUEST: o.description }, emailKey: `offer-closed/${c.id}/${now.getTime()}`,
+      title: `The request "${snippet(o.description)}" went to another offer`, href: `/exchange/requests/${o.requestId}`, category: o.category,
+      emailVars: reqVars(o), emailKey: `offer-closed/${c.id}/${now.getTime()}`,
     });
   }
   return null;
@@ -183,8 +196,7 @@ const requestIs = (requestId: string, status: string) =>
 
 async function exchangeOf(offerId: string) {
   const [o] = await db.select({
-    requestId: offer.requestId, status: offer.status, sellerId: offer.sellerId, buyerId: exchangeRequest.buyerId,
-    description: exchangeRequest.description,
+    requestId: offer.requestId, status: offer.status, sellerId: offer.sellerId, buyerId: exchangeRequest.buyerId, ...ABOUT,
   }).from(offer).innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id)).where(eq(offer.id, offerId));
   return o;
 }
@@ -226,14 +238,14 @@ export async function confirmCompletion(userId: string, offerId: string): Promis
   if (completed.length) {
     for (const [to, from] of [[me, other], [other, me]]) {
       await notify(to, "exchange-completed", {
-        title: `Your exchange with ${first(from.name)} for "${snippet(o.description)}" is complete. Leave a review.`, href,
-        emailVars: { REQUEST: o.description, OTHER: first(from.name) }, emailKey: `exchange-completed/${offerId}/${to.id}`,
+        title: `Your exchange with ${first(from.name)} for "${snippet(o.description)}" is complete. Leave a review.`, href, category: o.category,
+        emailVars: { ...reqVars(o), OTHER: first(from.name) }, emailKey: `exchange-completed/${offerId}/${to.id}`,
       });
     }
   } else {
     await notify(other, "exchange-confirm-requested", {
-      title: `${first(me.name)} marked "${snippet(o.description)}" complete. Please confirm.`, href,
-      emailVars: { REQUEST: o.description, OTHER: first(me.name) }, emailKey: `exchange-confirm/${offerId}`,
+      title: `${first(me.name)} marked "${snippet(o.description)}" complete. Please confirm.`, href, category: o.category,
+      emailVars: { ...reqVars(o), OTHER: first(me.name) }, emailKey: `exchange-confirm/${offerId}`,
     });
   }
   return null;
@@ -260,8 +272,8 @@ export async function cancelExchange(userId: string, offerId: string, reason?: u
   const m = await contacts([o.buyerId, o.sellerId]);
   const me = m.get(userId), other = m.get(o.buyerId === userId ? o.sellerId : o.buyerId);
   if (me && other) await notify(other, "exchange-cancelled", {
-    title: `${first(me.name)} said "${snippet(o.description)}" didn't go ahead`, href: `/exchange/threads/${offerId}`,
-    emailVars: { REQUEST: o.description, OTHER: first(me.name) }, emailKey: `exchange-cancelled/${offerId}`,
+    title: `${first(me.name)} said "${snippet(o.description)}" didn't go ahead`, href: `/exchange/threads/${offerId}`, category: o.category,
+    emailVars: { ...reqVars(o), OTHER: first(me.name) }, emailKey: `exchange-cancelled/${offerId}`,
   });
   return null;
 }
@@ -273,7 +285,7 @@ export async function cancelExchange(userId: string, offerId: string, reason?: u
 export async function reopenRequest(buyerId: string, requestId: string): Promise<string | null> {
   if (!(await verifiedMember(buyerId))) return NOT_VERIFIED;
   const [req] = await db.select({
-    buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, closedAt: exchangeRequest.closedAt, description: exchangeRequest.description,
+    buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, closedAt: exchangeRequest.closedAt, ...ABOUT,
   }).from(exchangeRequest).where(eq(exchangeRequest.id, requestId));
   if (!req || req.buyerId !== buyerId) return "Request not found.";
   const CANT = "This request can't be reopened.";
@@ -297,8 +309,8 @@ export async function reopenRequest(buyerId: string, requestId: string): Promise
   for (const r of revived) {
     const s = sellers.get(r.sellerId);
     if (s) await notify(s, "offer-reopened", {
-      title: `Your offer on "${snippet(req.description)}" is open again`, href: `/exchange/requests/${requestId}`,
-      emailVars: { REQUEST: req.description }, emailKey: `offer-reopened/${r.id}/${now.getTime()}`,
+      title: `Your offer on "${snippet(req.description)}" is open again`, href: `/exchange/requests/${requestId}`, category: req.category,
+      emailVars: reqVars(req), emailKey: `offer-reopened/${r.id}/${now.getTime()}`,
     });
   }
   return null;
@@ -307,7 +319,7 @@ export async function reopenRequest(buyerId: string, requestId: string): Promise
 /** The buyer closes an open request: it becomes cancelled (for good) and its pending offers closed. */
 export async function closeRequest(buyerId: string, requestId: string): Promise<string | null> {
   if (!(await verifiedMember(buyerId))) return NOT_VERIFIED;
-  const [req] = await db.select({ buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, description: exchangeRequest.description })
+  const [req] = await db.select({ buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, ...ABOUT })
     .from(exchangeRequest).where(eq(exchangeRequest.id, requestId));
   if (!req || req.buyerId !== buyerId) return "Request not found.";
   if (req.status !== "open") return "This request is no longer open.";
@@ -326,8 +338,8 @@ export async function closeRequest(buyerId: string, requestId: string): Promise<
   for (const c of closed) {
     const s = sellers.get(c.sellerId);
     if (s) await notify(s, "offer-closed", {
-      title: `The request "${snippet(req.description)}" is closed`, href: `/exchange/requests/${requestId}`,
-      emailVars: { REQUEST: req.description }, emailKey: `offer-closed/${c.id}/${now.getTime()}`,
+      title: `The request "${snippet(req.description)}" is closed`, href: `/exchange/requests/${requestId}`, category: req.category,
+      emailVars: reqVars(req), emailKey: `offer-closed/${c.id}/${now.getTime()}`,
     });
   }
   return null;
@@ -486,7 +498,7 @@ export async function listFeed(
   if (viewer.homeLat == null || viewer.homeLng == null) return [];
   const r = Number(opts.radiusKm ?? DEFAULT_RADIUS_KM);
   const radiusKm = Number.isFinite(r) ? Math.min(50, Math.max(1, r)) : DEFAULT_RADIUS_KM;
-  const category = (CATEGORIES as readonly unknown[]).includes(opts.category) ? (opts.category as Category) : null;
+  const category = isCategory(opts.category) ? opts.category : null;
   const page = opts.page && Math.min(100, Math.max(1, Math.trunc(opts.page)));
   // haversine, Earth radius 6371 km
   const distance = sql<number>`6371 * 2 * asin(sqrt(
@@ -495,7 +507,7 @@ export async function listFeed(
     power(sin(radians(${exchangeRequest.lng} - ${viewer.homeLng}) / 2), 2)))`.mapWith(Number);
 
   return db.select({
-    id: exchangeRequest.id, category: exchangeRequest.category, partNumber: exchangeRequest.partNumber,
+    id: exchangeRequest.id, category: exchangeRequest.category, partNumber: exchangeRequest.partNumber, quantity: exchangeRequest.quantity,
     description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl, suburb: exchangeRequest.suburb,
     lat: exchangeRequest.lat, lng: exchangeRequest.lng, createdAt: exchangeRequest.createdAt,
     buyerId: user.id, buyerFirstName: firstName(user.name), buyerImage: user.image, distanceKm: distance, offerCount,
@@ -538,7 +550,7 @@ export function myOffers(userId: string) {
 export async function getRequestForViewer(viewerId: string, requestId: string) {
   const [req] = await db.select({
     id: exchangeRequest.id, buyerId: exchangeRequest.buyerId, category: exchangeRequest.category,
-    partNumber: exchangeRequest.partNumber, description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl,
+    partNumber: exchangeRequest.partNumber, quantity: exchangeRequest.quantity, description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl,
     suburb: exchangeRequest.suburb, lat: exchangeRequest.lat, lng: exchangeRequest.lng, status: exchangeRequest.status,
     createdAt: exchangeRequest.createdAt, acceptedAt: exchangeRequest.acceptedAt, buyerFirstName: firstName(user.name), buyerImage: user.image,
     completedAt: exchangeRequest.completedAt, closedAt: exchangeRequest.closedAt, hiddenAt: exchangeRequest.hiddenAt,

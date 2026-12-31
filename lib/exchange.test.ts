@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { exchangeRequest, offer, user } from "@/db/schema";
+import { exchangeRequest, notification, offer, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { sendExchangeEmail } from "@/lib/email";
 import { putRequestPhoto } from "@/lib/storage";
 import { testInvite } from "@/lib/test-invite";
 import {
   acceptOffer, canAccessThread, cancelExchange, closeRequest, confirmCompletion, createRequest, FEED_PAGE_SIZE, getRequestForViewer, listFeed,
-  listThreads, makeOffer, markThreadRead, myRequests, parsePrice, reopenRequest, sendMessage, setHomeSuburb, threadFor, unreadThreadCount,
+  listThreads, makeOffer, markThreadRead, myRequests, parsePrice, parseQuantity, reopenRequest, sendMessage, setHomeSuburb, threadFor, unreadThreadCount,
 } from "@/lib/exchange";
 import {
   listNotifications, markAllNotificationsRead, markNotificationRead, notifyNewMessage, unreadNotificationCount,
@@ -85,6 +85,29 @@ test("posting: verified with a suburb only, valid fields", async () => {
   const id = await post("buyer");
   const [row] = await db.select().from(exchangeRequest).where(eq(exchangeRequest.id, id));
   expect(row).toMatchObject({ suburb: "Subiaco WA 6008", lat: -31.947, region: "WA", status: "open" });
+});
+
+test("quantity: 1–999 whole numbers, blank means 1", async () => {
+  expect(["", undefined, "1", " 12 ", 999, "0", "1000", "2.5", "-3", "abc", "1e2"].map(parseQuantity))
+    .toEqual([1, 1, 1, 12, 999, null, null, null, null, null, null]);
+  expect(await createRequest(ids.buyer, { category: "parts", description: "Need breakers", quantity: "0" }))
+    .toEqual({ error: "Quantity must be a whole number from 1 to 999." });
+  expect(await createRequest(ids.buyer, { category: "parts", description: "Need breakers", quantity: "1000" })).toEqual({ error: expect.stringMatching(/^Quantity/) });
+});
+
+test("quantity and category travel with the request into the feed, offer notification and email", async () => {
+  const r = await createRequest(ids.buyer, { category: "tools", description: "Need crimpers", quantity: "3" });
+  if ("error" in r) throw new Error(r.error);
+  expect((await getRequestForViewer(ids.buyer, r.id))?.request.quantity).toBe(3);
+  expect((await listFeed(await viewer("stranger"))).find((x) => x.id === r.id)?.quantity).toBe(3);
+
+  emails.mockClear();
+  expect(await makeOffer(ids.s1, r.id, { price: "20", details: "Spare set", pickupSuburb: "Joondalup" })).toBeNull();
+  expect(emails).toHaveBeenCalledWith("offer-received", expect.anything(), expect.objectContaining({ REQUEST: "Need crimpers", QUANTITY: "3" }), expect.any(String));
+  const [n] = await db.select().from(notification)
+    .where(and(eq(notification.userId, ids.buyer), eq(notification.href, `/exchange/requests/${r.id}`)));
+  expect(n).toMatchObject({ kind: "offer-received", category: "tools" });
+  expect((await listNotifications(ids.buyer)).find((x) => x.id === n.id)?.category).toBe("tools");
 });
 
 test("offer, accept, thread and messaging", async () => {
@@ -200,6 +223,19 @@ test("feed filters by radius, nearest first, excluding own requests", async () =
   expect(await listFeed({ id: ids.nosub, homeLat: null, homeLng: null })).toEqual([]);
 });
 
+test("feed radius: the request's stored suburb lat/lng against the viewer's home, just inside vs just outside", async () => {
+  const v = await viewer("stranger");
+  const KM_PER_DEG_LAT = (6371 * Math.PI) / 180; // due north, haversine distance is exactly this per degree
+  const at = (km: number, description: string) => ({
+    buyerId: ids.s1, category: "parts", description, region: "Test", suburb: "Edge", lat: v.homeLat! + km / KM_PER_DEG_LAT, lng: v.homeLng!,
+  });
+  const rows = await db.insert(exchangeRequest).values([at(9.95, "Just inside"), at(10.05, "Just outside")]).returning({ id: exchangeRequest.id });
+  const [inside, outside] = rows.map((x) => x.id);
+  const got = (await listFeed(v, { radiusKm: 10 })).map((x) => x.id);
+  expect(got).toContain(inside);
+  expect(got).not.toContain(outside);
+});
+
 test("feed pages by FEED_PAGE_SIZE with one look-ahead row; the Map gets the nearest FEED_MAP_LIMIT", async () => {
   // 31 requests at 0,0, far from any real member, so only these are in range of a viewer there
   await db.insert(exchangeRequest).values(Array.from({ length: FEED_PAGE_SIZE + 1 }, (_, i) => ({
@@ -235,7 +271,7 @@ test("completion: first confirm asks the other, second completes", async () => {
   expect(await confirmCompletion(ids.buyer, offerId)).toBeNull();
   expect(await offerRow(offerId)).toMatchObject({ status: "accepted", buyerConfirmedAt: expect.any(Date), sellerConfirmedAt: null });
   expect(emails.mock.calls).toEqual([
-    ["exchange-confirm-requested", expect.objectContaining({ id: ids.s1 }), { REQUEST: LIFECYCLE, OTHER: "buyer", THREAD_URL: expect.stringMatching(`/exchange/threads/${offerId}$`) }, `exchange-confirm/${offerId}`],
+    ["exchange-confirm-requested", expect.objectContaining({ id: ids.s1 }), { REQUEST: LIFECYCLE, QUANTITY: "1", OTHER: "buyer", THREAD_URL: expect.stringMatching(`/exchange/threads/${offerId}$`) }, `exchange-confirm/${offerId}`],
   ]);
   expect(await confirmCompletion(ids.buyer, offerId)).toBe("You've already confirmed this exchange.");
 
@@ -276,7 +312,7 @@ test("didn't go ahead: read-only thread, reopen revives the closed offers, accep
   expect(await offerRow(offerId)).toMatchObject({ status: "cancelled", cancelledBy: ids.s1, cancelReason: "Sold it elsewhere", cancelledAt: expect.any(Date) });
   expect((await reqRow(reqId)).status).toBe("cancelled");
   expect(emails.mock.calls).toEqual([
-    ["exchange-cancelled", expect.objectContaining({ id: ids.buyer }), { REQUEST: LIFECYCLE, OTHER: "s1", THREAD_URL: expect.stringMatching(`/exchange/threads/${offerId}$`) }, `exchange-cancelled/${offerId}`],
+    ["exchange-cancelled", expect.objectContaining({ id: ids.buyer }), { REQUEST: LIFECYCLE, QUANTITY: "1", OTHER: "s1", THREAD_URL: expect.stringMatching(`/exchange/threads/${offerId}$`) }, `exchange-cancelled/${offerId}`],
   ]);
   expect(await cancelExchange(ids.buyer, offerId)).toBe("This exchange is no longer active.");
 
@@ -294,7 +330,7 @@ test("didn't go ahead: read-only thread, reopen revives the closed offers, accep
   expect(await offerRow(other.id)).toMatchObject({ status: "pending", decidedAt: null });
   expect((await offerRow(offerId)).status).toBe("cancelled");
   expect(emails.mock.calls).toEqual([
-    ["offer-reopened", expect.objectContaining({ id: ids.s2 }), { REQUEST: LIFECYCLE, REQUEST_URL: expect.stringMatching(`/exchange/requests/${reqId}$`) }, expect.stringMatching(`^offer-reopened/${other.id}/`)],
+    ["offer-reopened", expect.objectContaining({ id: ids.s2 }), { REQUEST: LIFECYCLE, QUANTITY: "1", REQUEST_URL: expect.stringMatching(`/exchange/requests/${reqId}$`) }, expect.stringMatching(`^offer-reopened/${other.id}/`)],
   ]);
   expect(await reopenRequest(ids.buyer, reqId)).toBeTruthy(); // already open
 
