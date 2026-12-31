@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { exchangeRequest, message, notification, offer, user } from "@/db/schema";
-import { inBackground, notify, notifyNewMessage } from "@/lib/notifications";
+import { inBackground, notify, notifyNewMessage, snippet } from "@/lib/notifications";
 import { avatarSrc, requestPhotoSrc } from "@/lib/photos";
 import { notifyThread } from "@/lib/realtime";
 import { findSuburb } from "@/lib/suburbs";
@@ -118,7 +118,7 @@ export async function makeOffer(
   const [buyer] = await db.select({ id: user.id, email: user.email, name: user.name }).from(user).where(eq(user.id, req.buyerId));
   // after commit; never throws
   if (buyer) await notify(buyer, "offer-received", {
-    title: `New offer of ${formatPrice(priceCents)} on your request`, href: `/exchange/requests/${requestId}`,
+    title: `New offer of ${formatPrice(priceCents)} on "${snippet(req.description)}"`, href: `/exchange/requests/${requestId}`,
     emailVars: { PRICE: formatPrice(priceCents), REQUEST: req.description }, emailKey: `offer-received/${offerId}`,
   });
   return null;
@@ -161,14 +161,14 @@ export async function acceptOffer(buyerId: string, offerId: string): Promise<str
     .where(inArray(user.id, sellerIds))).map((s) => [s.id, s]));
   const winner = sellers.get(accepted[0].sellerId);
   if (winner) await notify(winner, "offer-accepted", {
-    title: `${first(buyer.name)} accepted your offer`, href: `/exchange/threads/${offerId}`,
+    title: `${first(buyer.name)} accepted your offer on "${snippet(o.description)}"`, href: `/exchange/threads/${offerId}`,
     emailVars: { REQUEST: o.description, BUYER: first(buyer.name) }, emailKey: `offer-accepted/${offerId}`,
   });
   for (const c of closed) {
     const s = sellers.get(c.sellerId);
     // keyed per decision: a revived offer can be closed again by a later accept
     if (s) await notify(s, "offer-closed", {
-      title: "A request you offered on is closed", href: `/exchange/requests/${o.requestId}`,
+      title: `The request "${snippet(o.description)}" went to another offer`, href: `/exchange/requests/${o.requestId}`,
       emailVars: { REQUEST: o.description }, emailKey: `offer-closed/${c.id}/${now.getTime()}`,
     });
   }
@@ -226,13 +226,13 @@ export async function confirmCompletion(userId: string, offerId: string): Promis
   if (completed.length) {
     for (const [to, from] of [[me, other], [other, me]]) {
       await notify(to, "exchange-completed", {
-        title: `Your exchange with ${first(from.name)} is complete. Leave a review.`, href,
+        title: `Your exchange with ${first(from.name)} for "${snippet(o.description)}" is complete. Leave a review.`, href,
         emailVars: { REQUEST: o.description, OTHER: first(from.name) }, emailKey: `exchange-completed/${offerId}/${to.id}`,
       });
     }
   } else {
     await notify(other, "exchange-confirm-requested", {
-      title: `${first(me.name)} marked your exchange complete. Please confirm.`, href,
+      title: `${first(me.name)} marked "${snippet(o.description)}" complete. Please confirm.`, href,
       emailVars: { REQUEST: o.description, OTHER: first(me.name) }, emailKey: `exchange-confirm/${offerId}`,
     });
   }
@@ -260,7 +260,7 @@ export async function cancelExchange(userId: string, offerId: string, reason?: u
   const m = await contacts([o.buyerId, o.sellerId]);
   const me = m.get(userId), other = m.get(o.buyerId === userId ? o.sellerId : o.buyerId);
   if (me && other) await notify(other, "exchange-cancelled", {
-    title: `${first(me.name)} said your exchange didn't go ahead`, href: `/exchange/threads/${offerId}`,
+    title: `${first(me.name)} said "${snippet(o.description)}" didn't go ahead`, href: `/exchange/threads/${offerId}`,
     emailVars: { REQUEST: o.description, OTHER: first(me.name) }, emailKey: `exchange-cancelled/${offerId}`,
   });
   return null;
@@ -297,7 +297,7 @@ export async function reopenRequest(buyerId: string, requestId: string): Promise
   for (const r of revived) {
     const s = sellers.get(r.sellerId);
     if (s) await notify(s, "offer-reopened", {
-      title: "Your offer is open again", href: `/exchange/requests/${requestId}`,
+      title: `Your offer on "${snippet(req.description)}" is open again`, href: `/exchange/requests/${requestId}`,
       emailVars: { REQUEST: req.description }, emailKey: `offer-reopened/${r.id}/${now.getTime()}`,
     });
   }
@@ -326,31 +326,39 @@ export async function closeRequest(buyerId: string, requestId: string): Promise<
   for (const c of closed) {
     const s = sellers.get(c.sellerId);
     if (s) await notify(s, "offer-closed", {
-      title: "A request you offered on is closed", href: `/exchange/requests/${requestId}`,
+      title: `The request "${snippet(req.description)}" is closed`, href: `/exchange/requests/${requestId}`,
       emailVars: { REQUEST: req.description }, emailKey: `offer-closed/${c.id}/${now.getTime()}`,
     });
   }
   return null;
 }
 
-const THREAD_STATUSES = ["accepted", "completed", "cancelled"];
+const EXCHANGE_STATUSES = ["accepted", "completed", "cancelled"]; // offers that became an exchange
+const THREAD_STATUSES = ["pending", "closed", ...EXCHANGE_STATUSES]; // every offer has a thread
+// an admin-hidden offer keeps its thread only once it became an exchange (same rule as getRequestForViewer)
+const notHidden = or(isNull(offer.hiddenAt), inArray(offer.status, EXCHANGE_STATUSES));
 
-async function threadStatus(userId: string, offerId: string) {
+/** The caller's thread: its status, and whether messages may be sent. Null unless the caller is a verified participant. */
+async function threadState(userId: string, offerId: string) {
   if (!(await verifiedMember(userId))) return null;
-  const [o] = await db.select({ status: offer.status, sellerId: offer.sellerId, buyerId: exchangeRequest.buyerId })
-    .from(offer).innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id)).where(eq(offer.id, offerId));
-  return o && (o.sellerId === userId || o.buyerId === userId) ? o.status : null;
+  const [o] = await db.select({
+    status: offer.status, sellerId: offer.sellerId, buyerId: exchangeRequest.buyerId,
+    requestStatus: exchangeRequest.status, requestHiddenAt: exchangeRequest.hiddenAt,
+  }).from(offer).innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id)).where(and(eq(offer.id, offerId), notHidden));
+  if (!o || (o.sellerId !== userId && o.buyerId !== userId) || !THREAD_STATUSES.includes(o.status)) return null;
+  const canSend = o.status === "accepted" || o.status === "completed"
+    || (o.status === "pending" && o.requestStatus === "open" && !o.requestHiddenAt);
+  return { status: o.status, canSend };
 }
 
-/** The thread of an accepted (or since completed or cancelled) offer is readable by its seller and the request's buyer, while verified. */
+/** Every offer has a thread, readable by its seller and the request's buyer while verified (so they can talk before accepting). */
 export async function canAccessThread(userId: string, offerId: string): Promise<boolean> {
-  return THREAD_STATUSES.includes((await threadStatus(userId, offerId)) ?? "");
+  return (await threadState(userId, offerId)) != null;
 }
 
-/** Messages may be sent while the exchange is accepted or completed; a cancelled one is read-only. */
+/** Messages may be sent while the offer is pending on an open request, accepted or completed; closed and cancelled ones are read-only. */
 export async function canSendInThread(userId: string, offerId: string): Promise<boolean> {
-  const status = await threadStatus(userId, offerId);
-  return status === "accepted" || status === "completed";
+  return (await threadState(userId, offerId))?.canSend ?? false;
 }
 
 export async function sendMessage(userId: string, offerId: string, body: unknown): Promise<string | null> {
@@ -372,7 +380,7 @@ export async function threadFor(userId: string, offerId: string) {
   if (!(await canAccessThread(userId, offerId))) return null;
   const [t] = await db.select({
     offerId: offer.id, priceCents: offer.priceCents, details: offer.details, pickupSuburb: offer.pickupSuburb,
-    requestId: exchangeRequest.id, description: exchangeRequest.description, category: exchangeRequest.category,
+    requestId: exchangeRequest.id, description: exchangeRequest.description, category: exchangeRequest.category, requestClosedAt: exchangeRequest.closedAt,
     buyerId: buyerU.id, buyerFirstName: firstName(buyerU.name), buyerSuburb: buyerU.homeSuburb, buyerImage: buyerU.image, buyerStatus: buyerU.verificationStatus,
     sellerId: sellerU.id, sellerFirstName: firstName(sellerU.name), sellerSuburb: sellerU.homeSuburb, sellerImage: sellerU.image, sellerStatus: sellerU.verificationStatus,
     status: offer.status, buyerConfirmedAt: offer.buyerConfirmedAt, sellerConfirmedAt: offer.sellerConfirmedAt,
@@ -390,9 +398,10 @@ export async function threadFor(userId: string, offerId: string) {
   const myLast = messages.findLast((m) => m.senderId === userId);
   return {
     offer: { id: t.offerId, priceCents: t.priceCents, details: t.details, pickupSuburb: t.pickupSuburb },
-    request: { id: t.requestId, description: t.description, category: t.category },
+    // closedAt set: the buyer closed the request (rather than accepting another offer)
+    request: { id: t.requestId, description: t.description, category: t.category, closedByBuyer: t.requestClosedAt != null },
     isBuyer,
-    status: t.status as "accepted" | "completed" | "cancelled",
+    status: t.status as "pending" | "closed" | "accepted" | "completed" | "cancelled",
     buyerConfirmedAt: t.buyerConfirmedAt, sellerConfirmedAt: t.sellerConfirmedAt, completedAt: t.completedAt,
     cancelledAt: t.cancelledAt, cancelledByMe: t.cancelledBy === userId, cancelReason: t.cancelReason,
     other: isBuyer
@@ -428,7 +437,7 @@ export async function unreadThreadCount(userId: string): Promise<number> {
   return (await listThreads(userId)).filter((t) => t.unread).length;
 }
 
-/** Messages inbox: every accepted, completed or cancelled exchange the user is part of, newest activity first. */
+/** Messages inbox: every offer thread the user is part of (closed ones only if they have messages), newest activity first. */
 export async function listThreads(userId: string) {
   const lastBody = sql<string | null>`(select ${message.body} from ${message} where ${message.offerId} = ${offer.id} order by ${message.createdAt} desc limit 1)`;
   const myLastRead = sql`case when ${exchangeRequest.buyerId} = ${userId} then ${offer.buyerLastReadAt} else ${offer.sellerLastReadAt} end`;
@@ -439,13 +448,16 @@ export async function listThreads(userId: string) {
     offerId: offer.id, priceCents: offer.priceCents, requestId: exchangeRequest.id, description: exchangeRequest.description,
     buyerId: exchangeRequest.buyerId, sellerId: offer.sellerId, buyerFirstName: firstName(buyerU.name), sellerFirstName: firstName(sellerU.name),
     buyerImage: buyerU.image, sellerImage: sellerU.image, buyerStatus: buyerU.verificationStatus, sellerStatus: sellerU.verificationStatus,
-    acceptedAt: offer.decidedAt, status: offer.status, lastMessage: lastBody, lastMessageAt: lastAt, unread,
+    decidedAt: sql<Date>`coalesce(${offer.decidedAt}, ${offer.createdAt})`.mapWith(offer.createdAt), status: offer.status, lastMessage: lastBody, lastMessageAt: lastAt, unread,
   }).from(offer)
     .innerJoin(exchangeRequest, eq(offer.requestId, exchangeRequest.id))
     .innerJoin(buyerU, eq(exchangeRequest.buyerId, buyerU.id))
     .innerJoin(sellerU, eq(offer.sellerId, sellerU.id))
-    .where(and(inArray(offer.status, THREAD_STATUSES), or(eq(offer.sellerId, userId), eq(exchangeRequest.buyerId, userId))))
-    .orderBy(sql`coalesce(${lastAt}, ${offer.decidedAt}) desc`);
+    .where(and(
+      inArray(offer.status, THREAD_STATUSES), notHidden, or(ne(offer.status, "closed"), sql`${lastAt} is not null`),
+      or(eq(offer.sellerId, userId), eq(exchangeRequest.buyerId, userId)),
+    ))
+    .orderBy(sql`coalesce(${lastAt}, ${offer.decidedAt}, ${offer.createdAt}) desc`);
   return rows.map(({ buyerId, sellerId, buyerFirstName, sellerFirstName, buyerImage, sellerImage, buyerStatus, sellerStatus, ...r }) => ({
     ...r,
     isBuyer: buyerId === userId,
@@ -542,7 +554,7 @@ export async function getRequestForViewer(viewerId: string, requestId: string) {
     .where(and(
       eq(offer.requestId, requestId),
       isBuyer ? undefined : eq(offer.sellerId, viewerId),
-      or(isNull(offer.hiddenAt), inArray(offer.status, THREAD_STATUSES)),
+      notHidden,
     ))
     .orderBy(offer.createdAt);
   return {

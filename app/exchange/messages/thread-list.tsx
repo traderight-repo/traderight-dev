@@ -37,9 +37,9 @@ export function ThreadList({ threads }: { threads: Thread[] }) {
                 </span>
                 <span className={`flex gap-1 text-[13px] ${t.unread ? "font-bold text-navy" : "text-muted"}`}>
                   <span className="truncate">
-                    {t.lastMessage ?? (t.status === "accepted" ? "Offer accepted. Agree the pickup point." : "No messages.")}
+                    {t.lastMessage ?? (t.status === "accepted" ? "Offer accepted. Agree the pickup point." : t.status === "pending" ? "Offer pending. Ask a question before accepting." : "No messages.")}
                   </span>
-                  <span className="flex-none">· <RelativeTime date={t.lastMessageAt ?? t.acceptedAt ?? new Date()} /></span>
+                  <span className="flex-none">· <RelativeTime date={t.lastMessageAt ?? t.decidedAt} /></span>
                 </span>
                 <span className="block truncate text-xs text-muted">{t.price} · {t.description}</span>
               </span>

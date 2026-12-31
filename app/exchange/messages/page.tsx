@@ -16,7 +16,7 @@ export default async function MessagesPage() {
       <h1 className="mb-4 text-2xl font-bold">Messages</h1>
       {threads.length === 0 ? (
         <EmptyState icon={<MessageCircle className="size-10" />} title="No conversations yet"
-          body="A chat opens here when a buyer accepts an offer." />
+          body="Every offer gets a chat, so buyer and seller can talk it over before accepting." />
       ) : (
         <ThreadList threads={threads.map((t) => ({ ...t, price: formatPrice(t.priceCents) }))} />
       )}

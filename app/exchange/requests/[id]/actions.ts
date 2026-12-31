@@ -28,12 +28,13 @@ export async function sendOffer(requestId: string, _prev: OfferState, formData: 
   redirect(`/exchange/requests/${requestId}?toast=Offer+sent`);
 }
 
-export async function acceptOfferAction(requestId: string, offerId: string): Promise<{ error?: string }> {
+/** `toThread`: accepted from the offer's chat, so land back on it. */
+export async function acceptOfferAction(requestId: string, offerId: string, toThread: boolean): Promise<{ error?: string }> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return { error: EXPIRED };
   const error = await acceptOffer(session.user.id, offerId);
   if (error) return { error };
-  redirect(`/exchange/requests/${requestId}?toast=Offer+accepted`);
+  redirect(toThread ? `/exchange/threads/${offerId}` : `/exchange/requests/${requestId}?toast=Offer+accepted`);
 }
 
 export async function closeRequestAction(requestId: string): Promise<{ error?: string }> {

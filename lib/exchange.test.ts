@@ -140,6 +140,34 @@ test("offer, accept, thread and messaging", async () => {
   await db.update(user).set({ verificationStatus: "verified" }).where(eq(user.id, ids.buyer));
 }, 90_000); // ~40 sequential round trips to Neon
 
+test("chat before accepting: pending offers have a thread; the losing one turns read-only", async () => {
+  const reqId = await post("buyer", "20A MCB  clips for a\nSquare D board");
+  await makeOffer(ids.s1, reqId, { price: "40", details: "Box of 10", pickupSuburb: "Joondalup" });
+  await makeOffer(ids.s2, reqId, { price: "35", details: "Loose ones", pickupSuburb: "Mandurah" });
+  const a = await offerOf(reqId, "s1"), b = await offerOf(reqId, "s2");
+
+  expect(await Promise.all(["buyer", "s1", "s2", "stranger"].map((k) => canAccessThread(ids[k], a.id)))).toEqual([true, true, false, false]);
+  expect(await sendMessage(ids.stranger, a.id, "me too")).toBeTruthy();
+  expect(await sendMessage(ids.s1, a.id, "Can do $35 if you pick up today")).toBeNull();
+  expect(await sendMessage(ids.buyer, a.id, "Deal")).toBeNull();
+  expect(await sendMessage(ids.buyer, b.id, "Are they Square D?")).toBeNull();
+  expect(await threadFor(ids.s1, a.id)).toMatchObject({ status: "pending", isBuyer: false });
+  expect((await listThreads(ids.buyer)).filter((t) => t.requestId === reqId).map((t) => t.status)).toEqual(["pending", "pending"]);
+
+  await notifyNewMessage(a.id, ids.buyer, "Deal");
+  expect((await listNotifications(ids.s1)).find((n) => n.href === `/exchange/threads/${a.id}`)?.title)
+    .toBe('buyer sent you a message about "20A MCB clips for a…"');
+
+  expect(await acceptOffer(ids.buyer, a.id)).toBeNull();
+  expect(await sendMessage(ids.buyer, a.id, "See you at 5")).toBeNull();
+  // the losing thread keeps its history but is read-only for both
+  expect(await canAccessThread(ids.s2, b.id)).toBe(true);
+  expect(await sendMessage(ids.s2, b.id, "Still keen?")).toBeTruthy();
+  expect(await sendMessage(ids.buyer, b.id, "Sorry")).toBeTruthy();
+  expect(await threadFor(ids.s2, b.id)).toMatchObject({ status: "closed", request: { closedByBuyer: false } });
+  expect((await listThreads(ids.s2)).find((t) => t.offerId === b.id)?.status).toBe("closed");
+}, 90_000);
+
 test("concurrent accepts: exactly one wins", async () => {
   const reqId = await post("buyer", "Need a 20m reel of 2.5mm TPS");
   await makeOffer(ids.s1, reqId, { price: "60", details: "Full reel", pickupSuburb: "Joondalup" });

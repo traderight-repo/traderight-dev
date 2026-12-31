@@ -86,7 +86,7 @@ const chipTone = {
 const statusChips: Record<"request" | "offer" | "thread", Record<string, [string, keyof typeof chipTone]>> = {
   request: { open: ["Open", "open"], accepted: ["Offer accepted", "progress"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
   offer: { pending: ["Waiting for buyer", "progress"], accepted: ["Accepted", "done"], closed: ["Closed", "over"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
-  thread: { accepted: ["In progress", "progress"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
+  thread: { pending: ["Pending", "progress"], closed: ["Closed", "over"], accepted: ["In progress", "progress"], completed: ["Completed", "done"], cancelled: ["Didn't go ahead", "over"] },
 };
 
 /** The one place a request/offer/thread status enum becomes words. */

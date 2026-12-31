@@ -39,6 +39,12 @@ export async function notify(
   }
 }
 
+/** A request description for a notification title: whitespace collapsed, cut at `max` characters with "…" only if longer. */
+export function snippet(text: string, max = 20): string {
+  const s = text.trim().replace(/\s+/g, " ");
+  return s.length > max ? s.slice(0, max).trimEnd() + "…" : s;
+}
+
 /** Keeps work alive after the response on Vercel; outside a request (tests, scripts) after() throws and the promise just runs. */
 export function inBackground(p: Promise<unknown>) {
   try {
@@ -67,7 +73,7 @@ export async function notifyNewMessage(offerId: string, senderId: string, body: 
     if (!sender || !to) return;
     const other = sender.name.split(" ")[0];
     const href = `/exchange/threads/${offerId}`;
-    const title = `${other} sent you a message`;
+    const title = `${other} sent you a message about "${snippet(t.description)}"`;
 
     const unreadOfThread = and(eq(notification.userId, to.id), eq(notification.kind, "new-message"), eq(notification.href, href), isNull(notification.readAt));
     let [n] = await db.update(notification).set({ title, createdAt: sql`now()` }).where(unreadOfThread).returning(EVENT);
