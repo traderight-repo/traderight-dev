@@ -106,11 +106,12 @@ test("expiry job warns once inside 30 days and moves expired members back to pen
   expect(await db.select().from(adminAuditLog).where(eq(adminAuditLog.targetUserId, gone))).toHaveLength(1);
 }, 60_000);
 
-test("feedback: verified members only, length checked, capped per day", async () => {
+test("feedback: active members only, length checked, capped per day", async () => {
   const res = await signUp("9", await testInvite());
   const id = res.user.id;
-  expect(await submitFeedback(id, { message: "The map is slow", path: "/exchange/map" })).toMatch(/verified/i);
-  await db.update(user).set({ verificationStatus: "verified" }).where(eq(user.id, id));
+  await db.update(user).set({ verificationStatus: "declined" }).where(eq(user.id, id));
+  expect(await submitFeedback(id, { message: "The map is slow", path: "/exchange/map" })).toMatch(/can't do that/);
+  await db.update(user).set({ verificationStatus: "pending" }).where(eq(user.id, id)); // pending members can send feedback
   expect(await submitFeedback(id, { message: "hi", path: "/exchange" })).toMatch(/5 to/);
   expect(await submitFeedback(id, { message: "The map is slow", path: "https://evil.test" })).toBeNull();
   const [row] = await db.select().from(feedback).where(eq(feedback.userId, id));

@@ -56,7 +56,7 @@ test("blind until both review; buyer and seller ratings stay separate", async ()
   expect((await reviewStateFor(ids.seller, o))?.theirs).toMatchObject({ stars: 5 });
   expect((await reviewStateFor(ids.buyer, o))?.theirs).toMatchObject({ stars: 4, comment: null });
   expect(await memberStats(ids.seller)).toMatchObject({
-    firstName: "seller", suburb: "Perth", verified: true, completed: 1, asSeller: { average: 5, count: 1 }, asBuyer: null,
+    firstName: "seller", suburb: "Perth", status: "verified", completed: 1, asSeller: { average: 5, count: 1 }, asBuyer: null,
   });
   expect(await memberStats(ids.buyer)).toMatchObject({ completed: 1, asBuyer: { average: 4, count: 1 }, asSeller: null });
   const list = await memberReviews(ids.seller);

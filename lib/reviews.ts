@@ -2,7 +2,7 @@ import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { exchangeRequest, offer, review, user } from "@/db/schema";
 import { avatarSrc } from "@/lib/photos";
-import { isUniqueViolation, requireVerified } from "@/lib/exchange";
+import { isUniqueViolation, requireActiveMember } from "@/lib/exchange";
 
 // Blind reviews: each side's review stays hidden until the other has reviewed too, or the window closes.
 
@@ -32,8 +32,8 @@ const parseStars = (v: unknown) => {
 
 /** One review per member per completed exchange, within 14 days of completion. Returns an error message, or null. */
 export async function submitReview(userId: string, offerId: string, input: { stars: unknown; comment?: unknown }): Promise<string | null> {
-  const notVerified = await requireVerified(userId);
-  if (notVerified) return notVerified;
+  const notActive = await requireActiveMember(userId);
+  if (notActive) return notActive;
   const o = await exchangeFor(userId, offerId);
   if (!o) return "Exchange not found.";
   if (o.status !== "completed" || !o.completedAt) return "You can review once you've both confirmed the exchange.";
@@ -87,7 +87,7 @@ type Rating = { average: number; count: number } | null;
 export async function memberStats(memberId: string) {
   const [m] = await db.select({
     id: user.id, firstName: sql<string>`split_part(${user.name}, ' ', 1)`, suburb: user.homeSuburb, image: user.image,
-    verified: sql<boolean>`${user.verificationStatus} = 'verified'`, memberSince: user.createdAt,
+    status: user.verificationStatus, memberSince: user.createdAt,
   }).from(user).where(eq(user.id, memberId));
   if (!m) return null;
   const [[{ completed }], ratings] = await Promise.all([

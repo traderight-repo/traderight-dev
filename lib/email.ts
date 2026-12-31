@@ -26,6 +26,19 @@ export async function sendTemplate(to: string, template: string, vars: Record<st
   }
 }
 
+/** The `welcome` template, once per member after sign-up. Never throws: a failed send must not block sign-up. */
+export async function sendWelcomeEmail(user: { id: string; email: string; name: string }): Promise<void> {
+  if (user.email.endsWith("@traderight.test")) return; // e2e sign-ups: fake addresses bounce and hurt the sending domain
+  const base = process.env.BETTER_AUTH_URL;
+  try {
+    const id = await sendTemplate(user.email, "welcome",
+      { NAME: user.name.split(" ")[0], EXCHANGE_URL: `${base}/exchange`, LICENCE_URL: `${base}/licence` }, `welcome/${user.id}`);
+    console.info("welcome email sent", id);
+  } catch (e) {
+    console.error("welcome email failed", user.id, e);
+  }
+}
+
 export type MemberStatusEmail = "approved" | "declined" | "suspended" | "restored";
 
 // deep links in status emails; BETTER_AUTH_URL is the app's absolute base (also builds VERIFY_URL/RESET_URL)

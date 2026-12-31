@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import type { listThreads } from "@/lib/exchange";
-import { Avatar, StatusChip, VerifiedBadge } from "../../ui";
+import { Avatar, StatusChip, MemberBadge } from "../../ui";
 import { RelativeTime } from "../../ui/local-time";
 
 type Thread = Awaited<ReturnType<typeof listThreads>>[number] & { price: string };
@@ -33,7 +33,7 @@ export function ThreadList({ threads }: { threads: Thread[] }) {
               <Avatar name={t.otherFirstName} src={t.otherImage} size={56} />
               <span className="min-w-0 flex-1">
                 <span className={`flex items-center gap-1 text-[15px] ${t.unread ? "font-bold" : "font-medium"}`}>
-                  <span className="truncate">{t.otherFirstName}</span>{t.otherVerified && <VerifiedBadge />}
+                  <span className="truncate">{t.otherFirstName}</span><MemberBadge status={t.otherStatus} />
                 </span>
                 <span className={`flex gap-1 text-[13px] ${t.unread ? "font-bold text-navy" : "text-muted"}`}>
                   <span className="truncate">

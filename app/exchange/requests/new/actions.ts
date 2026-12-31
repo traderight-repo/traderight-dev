@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { createRequest, requireVerified } from "@/lib/exchange";
+import { createRequest, requireActiveMember } from "@/lib/exchange";
 import { deleteRequestPhoto, putRequestPhoto } from "@/lib/storage";
 
 type FieldName = "category" | "partNumber" | "quantity" | "description" | "photo" | "form";
@@ -41,8 +41,8 @@ async function save(formData: FormData, values: { category: string; partNumber: 
   let photoUrl: string | null = null;
   if (photo instanceof File && photo.size) {
     // check before uploading, so unverified accounts can't put files on the public store
-    const notVerified = await requireVerified(session.user.id);
-    if (notVerified) return { errors: { form: notVerified }, values };
+    const notActive = await requireActiveMember(session.user.id);
+    if (notActive) return { errors: { form: notActive }, values };
     photoUrl = await putRequestPhoto(id, await photo.arrayBuffer());
     if (!photoUrl) return { errors: { photo: "Try a JPEG or PNG photo." }, values };
   }

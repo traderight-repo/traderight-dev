@@ -33,6 +33,7 @@ export const user = pgTable("user", {
   // set by the admin on approval (read from the licence photo before it is purged); YYYY-MM-DD, Perth date
   licenceExpiresAt: date("licence_expires_at", { mode: "string" }),
   licenceExpiryWarnedAt: timestamp("licence_expiry_warned_at"),
+  onboardingDismissedAt: timestamp("onboarding_dismissed_at"), // "Hide" on the Get started card
 });
 
 export const session = pgTable(

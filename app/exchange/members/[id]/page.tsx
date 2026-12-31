@@ -12,12 +12,12 @@ export default async function MemberPage({ params }: PageProps<"/exchange/member
   const { id } = await params;
   const stats = await memberStats(id);
   const me = id === user.id;
-  if (!stats || (!stats.verified && !me)) notFound();
+  if (!stats || (stats.status !== "verified" && stats.status !== "pending" && !me)) notFound();
   const reviews = await memberReviews(id);
 
   return (
     <>
-      <ProfileHeader name={stats.firstName} image={stats.image} suburb={stats.suburb} verified={stats.verified}>
+      <ProfileHeader name={stats.firstName} image={stats.image} suburb={stats.suburb} status={stats.status}>
         {me && (
           <Link href="/exchange/profile" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] bg-secondary px-4 font-semibold hover:brightness-95 md:min-h-10">
             This is you · Edit profile

@@ -3,6 +3,8 @@
 import { APIError } from "better-auth/api";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { sendWelcomeEmail } from "@/lib/email";
+import { inBackground } from "@/lib/notifications";
 import { checkInvite } from "@/lib/invites";
 import { type FieldErrors, validateMember } from "@/lib/member";
 import { TERMS_VERSION } from "@/lib/terms";
@@ -31,9 +33,10 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
   if (Object.keys(errors).length || !v.ok) return { errors, values };
 
   try {
-    await auth.api.signUpEmail({
+    const { user } = await auth.api.signUpEmail({
       body: { ...v.data, email: input.email.trim(), password, inviteCode: input.inviteCode, termsVersion: TERMS_VERSION },
     });
+    inBackground(sendWelcomeEmail(user)); // after the response; never throws
   } catch (e) {
     // a sign-up with the same code that got in first trips the unique index; say so rather than a generic error
     const usedNow = input.inviteCode.trim() && await checkInvite(input.inviteCode);
@@ -44,5 +47,5 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
     if (code.startsWith("USER_ALREADY_EXISTS")) return { errors: { email: "An account with this email already exists." }, values };
     return { errors: { form: e.message || "Could not create your account. Please try again." }, values };
   }
-  redirect("/licence");
+  redirect("/exchange"); // the onboarding card on Discover asks for the licence
 }

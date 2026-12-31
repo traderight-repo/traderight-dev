@@ -11,6 +11,7 @@ to users, and never block sign-up, password reset or an admin decision.
 | Template id | Sent when | Subject suggestion | Variables |
 |---|---|---|---|
 | `verify-email` | Sign-up | Confirm your TradeRight email | `NAME`, `VERIFY_URL` |
+| `welcome` | Sign-up, once per member (`lib/email.ts` `sendWelcomeEmail`, idempotency key `welcome/{userId}`; never blocks sign-up; skipped for `@traderight.test`). **Template not created yet: publish it in Resend.** | G'day {NAME}, here's how TradeRight works | `NAME` (first name), `EXCHANGE_URL` (/exchange), `LICENCE_URL` (/licence). Body: the 5 Get started steps (licence, suburb, photo, notifications, post or offer) and a button to `EXCHANGE_URL` |
 | `reset-password` | Member requests a reset at `/forgot-password` | Reset your TradeRight password | `NAME`, `RESET_URL` |
 | `licence-approved` | Admin approves the licence | You're verified on TradeRight | `NAME`, `APP_URL` (/exchange) |
 | `licence-declined` | Admin declines the licence | We couldn't verify your TradeRight licence | `NAME`, `REASON`, `LICENCE_URL` (/licence) |

@@ -6,13 +6,13 @@ import { auth } from "@/lib/auth";
 // verificationStatus is typed optional by better-auth; a missing value falls through to "not verified"
 type Member = { role?: string | null; verificationStatus?: string | null };
 
-/** The one page each kind of user is allowed to be on. */
+/** Where each kind of user lands. Pending members trade straight away (with an Unverified badge). */
 export function landingFor(user: Member | null): string {
   if (!user) return "/sign-in";
   if (user.role === "admin") return "/admin";
-  if (user.verificationStatus === "verified") return "/exchange";
+  if (user.verificationStatus === "verified" || user.verificationStatus === "pending") return "/exchange";
   if (user.verificationStatus === "suspended") return "/suspended";
-  return "/licence"; // pending, or declined and allowed to resubmit
+  return "/licence"; // declined and allowed to resubmit
 }
 
 export async function currentUser() {
@@ -27,5 +27,16 @@ export async function requireLanding(path: string) {
   const user = await currentUser();
   const dest = landingFor(user);
   if (!user || dest !== path) redirect(dest);
+  return user;
+}
+
+/** Non-admin members whose status is in `allowed` (re-checked per request); anyone else goes to their landing page. */
+export function memberAllowed(user: Member | null, allowed: string[]): boolean {
+  return !!user && user.role !== "admin" && allowed.includes(user.verificationStatus ?? "");
+}
+
+export async function requireMember(allowed: string[]) {
+  const user = await currentUser();
+  if (!user || !memberAllowed(user, allowed)) redirect(landingFor(user));
   return user;
 }
