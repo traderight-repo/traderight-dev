@@ -7,12 +7,13 @@ import { requireMember } from "@/lib/access";
 import { latestReason } from "@/lib/admin";
 import { SignOut } from "../sign-out";
 import { AuthShell } from "../ui/auth-shell";
+import { BackCountdown } from "./back-countdown";
 import { LicenceForm } from "./form";
 
 export const metadata = { title: "Verify your licence" };
 export const instant = false; // per-request session check; no useful static shell
 
-export default async function LicencePage() {
+export default async function LicencePage({ searchParams }: PageProps<"/licence">) {
   const user = await requireMember(["pending", "declined"]);
   const [open] = await db.select({ submittedAt: licenceSubmission.submittedAt }).from(licenceSubmission)
     .where(and(eq(licenceSubmission.userId, user.id), isNull(licenceSubmission.outcome)));
@@ -51,6 +52,7 @@ export default async function LicencePage() {
             <p className="text-sm text-muted">We&apos;ll email you when it&apos;s approved — usually within 48 hours.</p>
           </div>
         </div>
+        <BackCountdown to="/exchange" seconds={5} auto={(await searchParams).uploaded === "1"} />
         <ol aria-label="Verification progress" className="flex flex-col">
           <Step icon={<Check className="size-4" />} tone="bg-ok text-white" title="Submitted">
             {open.submittedAt.toLocaleDateString("en-AU", { timeZone: "Australia/Perth" })}
@@ -59,7 +61,7 @@ export default async function LicencePage() {
             Our team is checking your photo, usually within 48 hours.
           </Step>
           <Step icon={<BadgeCheck className="size-4" />} tone="bg-secondary text-muted" title="Verified" last>
-            Sign in to post requests and make offers.
+            You get a Verified badge next to your name.
           </Step>
         </ol>
         </>
