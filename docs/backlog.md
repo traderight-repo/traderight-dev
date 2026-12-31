@@ -73,7 +73,7 @@ From `docs/open-beta-tasks.md` parts 2, 4 and 5.
 - [ ] Launch-week watch: Sentry, queue length, bounces.
 
 ## Ops / owner actions
-- [ ] Resend domain `mail.traderight.io` is verified (2026-12-22). Set `EMAIL_FROM` in Vercel to an address on it; it is still Resend's test sender.
+- [x] Resend domain `mail.traderight.io` is verified (2026-12-22). `EMAIL_FROM=TradeRight <noreply@mail.traderight.io>` set in Vercel Production + Preview (2026-12-29, see `ship-ux-facebook-p0.md`; confirmed 2026-12-31). `.env.local` still uses Resend's test sender.
 - [x] `CRON_SECRET` set in Vercel 2026-12-22. It takes effect at the next deploy.
 - [ ] Sentry DSN (`NEXT_PUBLIC_SENTRY_DSN`) missing, plus an alert.
 - [ ] Turn on Neon point-in-time restore.
