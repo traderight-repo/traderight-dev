@@ -58,6 +58,7 @@ From `docs/open-beta-tasks.md` parts 2, 4 and 5.
 - [ ] Re-accept gate when the terms change.
 - [ ] Let a member whose licence lapses mid-exchange finish it.
 - [ ] Playwright on a TEST-DB preview, and a phone pass.
+- [ ] Split the database: dev, `npm test` and Preview all use the production Neon endpoint (`ep-icy-dream`), so tests and local dev write to live data and migrations land on prod immediately. Create a Neon dev branch, then point `.env.local` and Vercel Preview `DATABASE_URL`/`DATABASE_URL_UNPOOLED` at it. Production keeps the main branch, and migrations get run on production as an explicit step.
 - [ ] Drop the `waitlist` table (production `waitlist` still holds 3 people's details) and the unused `pilot-invite` template. Needs a separate yes.
 
 ## Product backlog

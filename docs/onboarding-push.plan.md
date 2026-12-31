@@ -46,7 +46,7 @@ A **"Get started" card** at the top of Discover. It ticks itself off from real d
 2. Onboarding card + `welcome` template.
 3. ✅ Web Push (code done on `feat/web-push`): migration `0009`, `public/sw.js`, `app/manifest.ts` + `app/apple-icon.tsx`, `/api/push/subscribe`, `lib/push.ts` called from `notify()` (every kind) and `notifyNewMessage()`. The 🔔 step is optional, because iPhone needs a Home Screen install first.
    - [x] VAPID keys set in Vercel (Production + Preview), 2026-12-31.
-   - [ ] Run the migration on production if it is a different database from `.env.local`.
+   - [x] Migration `0009` is on production (2026-12-31). Prod shares the `.env.local` database; see the backlog item on splitting it.
    - [ ] Test on Android Chrome, desktop, and an iPhone home-screen install.
 
 ## Not now
