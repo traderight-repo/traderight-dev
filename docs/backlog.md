@@ -78,4 +78,5 @@ From `docs/open-beta-tasks.md` parts 2, 4 and 5.
 - [ ] Turn on Neon point-in-time restore.
 - [ ] Delete QA test data: `qa1222` accounts, "QA TEST 1222" requests, threads, report and feedback, invite `LN9S9ATZ`, and smoke/test accounts.
 - [ ] Rotate the shared test password.
+- [x] Web Push: set (2026-12-31) `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` in Vercel (Production + Preview; same pair as `.env.local` or a fresh one from `npx web-push generate-vapid-keys`). Push uses `EMAIL_FROM` as its contact address.
 - Open sign-up, onboarding card and Web Push for offers/messages: see [onboarding-push.plan.md](onboarding-push.plan.md).

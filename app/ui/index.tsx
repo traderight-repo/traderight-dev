@@ -8,6 +8,7 @@ import { CountBadge } from "./count-badge";
 import { LiveUpdates } from "./live-updates";
 import { avatarSrc } from "@/lib/photos";
 import { Menu } from "./menu";
+import { PushToggle } from "./push-toggle";
 import { MarkAllRead, type NotificationItem, NotificationList } from "./notification-list";
 
 export { Toast } from "./toast";
@@ -232,6 +233,7 @@ export function AppChrome({ user, unreadNotifications, unreadMessages, notificat
                     <FeedbackLink className={menuRow}><span aria-hidden className={menuIcon}><MessageSquareWarning /></span>Send feedback</FeedbackLink>
                   </Suspense>
                 </li>
+                <li><PushToggle className={menuRow} icon={<span aria-hidden className={menuIcon}><Bell /></span>} /></li>
                 <li><Link href="/terms" className={menuRow}><span aria-hidden className={menuIcon}><FileText /></span>Terms</Link></li>
                 <li><Link href="/privacy" className={menuRow}><span aria-hidden className={menuIcon}><Shield /></span>Privacy</Link></li>
                 <li><SignOut className={menuRow}><span aria-hidden className={menuIcon}><LogOut /></span>Sign out</SignOut></li>

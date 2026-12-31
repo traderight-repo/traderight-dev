@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
 import { onboardingFor, type OnboardingStep } from "@/lib/onboarding";
 import { Card } from "../ui";
+import { PushToggle } from "../ui/push-toggle";
 import { hideOnboarding } from "./onboarding-actions";
 
 const row = "flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-2 text-[15px]";
@@ -15,13 +16,16 @@ function Step({ s }: { s: OnboardingStep }) {
         {s.optional && <span className="text-muted"> (optional)</span>}
         {s.done && <span className="sr-only"> (done)</span>}
       </span>
-      {s.soon ? <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted">Coming soon</span>
-        : !s.done && <ChevronRight aria-hidden className="size-4 text-muted" />}
+      {!s.done && s.href && <ChevronRight aria-hidden className="size-4 text-muted" />}
     </>
   );
-  return s.href && !s.done && !s.soon
+  if (s.key === "push" && !s.done) {
+    // the toggle renders nothing where push can't work (no support, no VAPID key), so keep the label visible
+    return <div className="flex flex-col"><div className={row}>{body}</div><PushToggle className={`${row} ml-8 font-semibold text-navy hover:bg-surface-hover`} /></div>;
+  }
+  return s.href && !s.done
     ? <Link href={s.href} className={`${row} hover:bg-surface-hover`}>{body}</Link>
-    : <div className={row} aria-disabled={s.soon || undefined}>{body}</div>;
+    : <div className={row}>{body}</div>;
 }
 
 /** "Get started" checklist on Discover; hides itself once the required steps are done or the member taps Hide. */

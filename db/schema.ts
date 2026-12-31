@@ -311,3 +311,13 @@ export const notification = pgTable(
   },
   (t) => [index("notification_userId_readAt_createdAt_idx").on(t.userId, t.readAt, t.createdAt)],
 );
+
+// Web Push subscriptions (one per browser/device). Rows whose endpoint answers 404/410 are deleted by sendPush.
+export const pushSubscription = pgTable("push_subscription", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("push_subscription_userId_idx").on(t.userId)]);

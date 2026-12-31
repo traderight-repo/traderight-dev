@@ -44,7 +44,10 @@ A **"Get started" card** at the top of Discover. It ticks itself off from real d
 ## Order of work
 1. Open access + badge + banner, with tests for the access rules. This is small and unblocks people.
 2. Onboarding card + `welcome` template.
-3. Web Push: migration, service worker, manifest, subscribe API, `sendPush` from `notify()`. Test on Android Chrome, desktop, and an iPhone home-screen install.
+3. ✅ Web Push (code done on `feat/web-push`): migration `0009`, `public/sw.js`, `app/manifest.ts` + `app/apple-icon.tsx`, `/api/push/subscribe`, `lib/push.ts` called from `notify()` (every kind) and `notifyNewMessage()`. The 🔔 step is optional, because iPhone needs a Home Screen install first.
+   - [x] VAPID keys set in Vercel (Production + Preview), 2026-12-31.
+   - [ ] Run the migration on production if it is a different database from `.env.local`.
+   - [ ] Test on Android Chrome, desktop, and an iPhone home-screen install.
 
 ## Not now
 SMS fallback, a native app (NVP-03), and per-type notification settings. Add those if members ask.
