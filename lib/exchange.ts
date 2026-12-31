@@ -14,7 +14,7 @@ import { CATEGORIES, type Category, isCategory } from "@/lib/categories";
 export { CATEGORIES, type Category };
 
 export const DEFAULT_RADIUS_KM = 15;
-const NOT_VERIFIED = "Only verified members can do that.";
+const NOT_ACTIVE_MEMBER = "Your account can't do that right now.";
 const ALREADY_ACCEPTED = "This request already has an accepted offer.";
 const NOT_ACTIVE = "This exchange is no longer active.";
 
@@ -44,16 +44,16 @@ export const formatPrice = (cents: number) =>
   "$" + (cents / 100).toLocaleString("en-AU", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 });
 
 // re-read from the DB on every write: a session keeps its old status after an admin suspends the member
-async function verifiedMember(userId: string) {
+async function activeMember(userId: string) {
   const [m] = await db.select({
     id: user.id, name: user.name, email: user.email, status: user.verificationStatus,
     homeRegion: user.homeRegion, homeSuburb: user.homeSuburb, homeLat: user.homeLat, homeLng: user.homeLng,
   }).from(user).where(eq(user.id, userId));
-  return m?.status === "verified" ? m : null;
+  return m?.status === "verified" || m?.status === "pending" ? m : null; // pending: licence not checked yet, still trades (with a badge)
 }
 
-export async function requireVerified(userId: string): Promise<string | null> {
-  return (await verifiedMember(userId)) ? null : NOT_VERIFIED;
+export async function requireActiveMember(userId: string): Promise<string | null> {
+  return (await activeMember(userId)) ? null : NOT_ACTIVE_MEMBER;
 }
 
 /** For members who registered before suburbs existed. Returns an error message, or null. */
@@ -75,8 +75,8 @@ export async function createRequest(
   userId: string,
   input: { category: unknown; description: unknown; quantity?: unknown; partNumber?: unknown; photoUrl?: string | null; id?: string },
 ): Promise<{ id: string } | { error: string }> {
-  const buyer = await verifiedMember(userId);
-  if (!buyer) return { error: NOT_VERIFIED };
+  const buyer = await activeMember(userId);
+  if (!buyer) return { error: NOT_ACTIVE_MEMBER };
   if (!buyer.homeSuburb || buyer.homeLat == null || buyer.homeLng == null) return { error: "Set your suburb first." };
   const category = str(input.category);
   if (!isCategory(category)) return { error: "Choose a category." };
@@ -106,7 +106,7 @@ export async function makeOffer(
   requestId: string,
   input: { price: unknown; details: unknown; pickupSuburb: unknown },
 ): Promise<string | null> {
-  if (!(await verifiedMember(sellerId))) return NOT_VERIFIED;
+  if (!(await activeMember(sellerId))) return NOT_ACTIVE_MEMBER;
   const [req] = await db.select({
     buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, hiddenAt: exchangeRequest.hiddenAt, ...ABOUT,
   }).from(exchangeRequest).where(eq(exchangeRequest.id, requestId));
@@ -139,8 +139,8 @@ export async function makeOffer(
 
 /** Accepts one offer and closes the rest, atomically. The partial unique index offer_one_accepted is the race guard. */
 export async function acceptOffer(buyerId: string, offerId: string): Promise<string | null> {
-  const buyer = await verifiedMember(buyerId);
-  if (!buyer) return NOT_VERIFIED;
+  const buyer = await activeMember(buyerId);
+  if (!buyer) return NOT_ACTIVE_MEMBER;
   const [o] = await db.select({
     requestId: offer.requestId, status: offer.status, buyerId: exchangeRequest.buyerId,
     requestStatus: exchangeRequest.status, hiddenAt: offer.hiddenAt, ...ABOUT,
@@ -210,7 +210,7 @@ const first = (name: string) => name.split(" ")[0];
  * Both offer and request become `completed`, exactly once even if both confirm at the same moment.
  */
 export async function confirmCompletion(userId: string, offerId: string): Promise<string | null> {
-  if (!(await verifiedMember(userId))) return NOT_VERIFIED;
+  if (!(await activeMember(userId))) return NOT_ACTIVE_MEMBER;
   const o = await exchangeOf(offerId);
   if (!o || (o.buyerId !== userId && o.sellerId !== userId)) return "Exchange not found.";
   if (o.status !== "accepted") return NOT_ACTIVE;
@@ -253,7 +253,7 @@ export async function confirmCompletion(userId: string, offerId: string): Promis
 
 /** Either member records that an accepted exchange didn't go ahead; the buyer may then reopen the request. */
 export async function cancelExchange(userId: string, offerId: string, reason?: unknown): Promise<string | null> {
-  if (!(await verifiedMember(userId))) return NOT_VERIFIED;
+  if (!(await activeMember(userId))) return NOT_ACTIVE_MEMBER;
   const why = str(reason);
   if (why.length > 300) return "Keep the reason to 300 characters.";
   const o = await exchangeOf(offerId);
@@ -283,7 +283,7 @@ export async function cancelExchange(userId: string, offerId: string, reason?: u
  * offers its acceptance closed (same decidedAt, written by acceptOffer) go back to pending.
  */
 export async function reopenRequest(buyerId: string, requestId: string): Promise<string | null> {
-  if (!(await verifiedMember(buyerId))) return NOT_VERIFIED;
+  if (!(await activeMember(buyerId))) return NOT_ACTIVE_MEMBER;
   const [req] = await db.select({
     buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, closedAt: exchangeRequest.closedAt, ...ABOUT,
   }).from(exchangeRequest).where(eq(exchangeRequest.id, requestId));
@@ -318,7 +318,7 @@ export async function reopenRequest(buyerId: string, requestId: string): Promise
 
 /** The buyer closes an open request: it becomes cancelled (for good) and its pending offers closed. */
 export async function closeRequest(buyerId: string, requestId: string): Promise<string | null> {
-  if (!(await verifiedMember(buyerId))) return NOT_VERIFIED;
+  if (!(await activeMember(buyerId))) return NOT_ACTIVE_MEMBER;
   const [req] = await db.select({ buyerId: exchangeRequest.buyerId, status: exchangeRequest.status, ...ABOUT })
     .from(exchangeRequest).where(eq(exchangeRequest.id, requestId));
   if (!req || req.buyerId !== buyerId) return "Request not found.";
@@ -350,9 +350,9 @@ const THREAD_STATUSES = ["pending", "closed", ...EXCHANGE_STATUSES]; // every of
 // an admin-hidden offer keeps its thread only once it became an exchange (same rule as getRequestForViewer)
 const notHidden = or(isNull(offer.hiddenAt), inArray(offer.status, EXCHANGE_STATUSES));
 
-/** The caller's thread: its status, and whether messages may be sent. Null unless the caller is a verified participant. */
+/** The caller's thread: its status, and whether messages may be sent. Null unless the caller is an active (verified or pending) participant. */
 async function threadState(userId: string, offerId: string) {
-  if (!(await verifiedMember(userId))) return null;
+  if (!(await activeMember(userId))) return null;
   const [o] = await db.select({
     status: offer.status, sellerId: offer.sellerId, buyerId: exchangeRequest.buyerId,
     requestStatus: exchangeRequest.status, requestHiddenAt: exchangeRequest.hiddenAt,
@@ -363,7 +363,7 @@ async function threadState(userId: string, offerId: string) {
   return { status: o.status, canSend };
 }
 
-/** Every offer has a thread, readable by its seller and the request's buyer while verified (so they can talk before accepting). */
+/** Every offer has a thread, readable by its seller and the request's buyer while active (verified or pending) (so they can talk before accepting). */
 export async function canAccessThread(userId: string, offerId: string): Promise<boolean> {
   return (await threadState(userId, offerId)) != null;
 }
@@ -417,8 +417,8 @@ export async function threadFor(userId: string, offerId: string) {
     buyerConfirmedAt: t.buyerConfirmedAt, sellerConfirmedAt: t.sellerConfirmedAt, completedAt: t.completedAt,
     cancelledAt: t.cancelledAt, cancelledByMe: t.cancelledBy === userId, cancelReason: t.cancelReason,
     other: isBuyer
-      ? { id: t.sellerId, firstName: t.sellerFirstName, suburb: t.sellerSuburb, image: avatarSrc(t.sellerId, t.sellerImage), verified: t.sellerStatus === "verified" }
-      : { id: t.buyerId, firstName: t.buyerFirstName, suburb: t.buyerSuburb, image: avatarSrc(t.buyerId, t.buyerImage), verified: t.buyerStatus === "verified" },
+      ? { id: t.sellerId, firstName: t.sellerFirstName, suburb: t.sellerSuburb, image: avatarSrc(t.sellerId, t.sellerImage), status: t.sellerStatus }
+      : { id: t.buyerId, firstName: t.buyerFirstName, suburb: t.buyerSuburb, image: avatarSrc(t.buyerId, t.buyerImage), status: t.buyerStatus },
     messages,
     otherLastReadAt,
     /** The other member has opened the thread since my latest message ("Seen"). */
@@ -475,7 +475,7 @@ export async function listThreads(userId: string) {
     isBuyer: buyerId === userId,
     otherFirstName: buyerId === userId ? sellerFirstName : buyerFirstName,
     otherImage: buyerId === userId ? avatarSrc(sellerId, sellerImage) : avatarSrc(buyerId, buyerImage),
-    otherVerified: (buyerId === userId ? sellerStatus : buyerStatus) === "verified",
+    otherStatus: buyerId === userId ? sellerStatus : buyerStatus,
   }));
 }
 
@@ -510,7 +510,7 @@ export async function listFeed(
     id: exchangeRequest.id, category: exchangeRequest.category, partNumber: exchangeRequest.partNumber, quantity: exchangeRequest.quantity,
     description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl, suburb: exchangeRequest.suburb,
     lat: exchangeRequest.lat, lng: exchangeRequest.lng, createdAt: exchangeRequest.createdAt,
-    buyerId: user.id, buyerFirstName: firstName(user.name), buyerImage: user.image, distanceKm: distance, offerCount,
+    buyerId: user.id, buyerFirstName: firstName(user.name), buyerImage: user.image, buyerStatus: user.verificationStatus, distanceKm: distance, offerCount,
   }).from(exchangeRequest).innerJoin(user, eq(exchangeRequest.buyerId, user.id))
     .where(and(
       eq(exchangeRequest.status, "open"),
@@ -552,7 +552,7 @@ export async function getRequestForViewer(viewerId: string, requestId: string) {
     id: exchangeRequest.id, buyerId: exchangeRequest.buyerId, category: exchangeRequest.category,
     partNumber: exchangeRequest.partNumber, quantity: exchangeRequest.quantity, description: exchangeRequest.description, photoUrl: exchangeRequest.photoUrl,
     suburb: exchangeRequest.suburb, lat: exchangeRequest.lat, lng: exchangeRequest.lng, status: exchangeRequest.status,
-    createdAt: exchangeRequest.createdAt, acceptedAt: exchangeRequest.acceptedAt, buyerFirstName: firstName(user.name), buyerImage: user.image,
+    createdAt: exchangeRequest.createdAt, acceptedAt: exchangeRequest.acceptedAt, buyerFirstName: firstName(user.name), buyerImage: user.image, buyerStatus: user.verificationStatus,
     completedAt: exchangeRequest.completedAt, closedAt: exchangeRequest.closedAt, hiddenAt: exchangeRequest.hiddenAt,
   }).from(exchangeRequest).innerJoin(user, eq(exchangeRequest.buyerId, user.id)).where(eq(exchangeRequest.id, requestId));
   if (!req) return null;
@@ -561,7 +561,7 @@ export async function getRequestForViewer(viewerId: string, requestId: string) {
   const offers = await db.select({
     id: offer.id, sellerId: offer.sellerId, priceCents: offer.priceCents, details: offer.details,
     pickupSuburb: offer.pickupSuburb, status: offer.status, createdAt: offer.createdAt,
-    sellerFirstName: firstName(user.name), sellerSuburb: user.homeSuburb, sellerImage: user.image,
+    sellerFirstName: firstName(user.name), sellerSuburb: user.homeSuburb, sellerImage: user.image, sellerStatus: user.verificationStatus,
   }).from(offer).innerJoin(user, eq(offer.sellerId, user.id))
     .where(and(
       eq(offer.requestId, requestId),

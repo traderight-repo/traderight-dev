@@ -1,8 +1,8 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { adminAuditLog, exchangeRequest, message, offer, report, review, user } from "@/db/schema";
-import { isUniqueViolation, requireVerified } from "@/lib/exchange";
+import { isUniqueViolation, requireActiveMember } from "@/lib/exchange";
 import { reviewVisible } from "@/lib/reviews";
 
 // Member reports into an admin queue. Report-driven only: admins hide or dismiss; suspension stays on the member page.
@@ -20,7 +20,7 @@ async function targetOwner(userId: string, type: ReportTarget, targetId: string)
     return r?.owner ?? null;
   }
   if (type === "member") {
-    const [m] = await db.select({ id: user.id }).from(user).where(and(eq(user.id, targetId), eq(user.verificationStatus, "verified")));
+    const [m] = await db.select({ id: user.id }).from(user).where(and(eq(user.id, targetId), inArray(user.verificationStatus, ["verified", "pending"])));
     return m?.id ?? null;
   }
   if (type === "review") {
@@ -41,8 +41,8 @@ export async function reportContent(
   userId: string,
   input: { targetType: unknown; targetId: unknown; reason: unknown },
 ): Promise<string | null> {
-  const notVerified = await requireVerified(userId);
-  if (notVerified) return notVerified;
+  const notActive = await requireActiveMember(userId);
+  if (notActive) return notActive;
   const type = input.targetType as ReportTarget;
   if (!REPORT_TARGETS.includes(type) || typeof input.targetId !== "string") return "Choose what to report.";
   const reason = typeof input.reason === "string" ? input.reason.trim() : "";

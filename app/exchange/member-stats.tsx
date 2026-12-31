@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { MapPin, Star } from "lucide-react";
 import type { memberReviews, memberStats } from "@/lib/reviews";
-import { Avatar, Card, EmptyState, VerifiedBadge } from "../ui";
+import { Avatar, Card, EmptyState, MemberBadge } from "../ui";
 import { LocalTime } from "../ui/local-time";
 import { Report } from "../ui/report";
 import { ago } from "./feed";
@@ -22,8 +22,8 @@ export function Stars({ n }: { n: number }) {
 }
 
 /** Cover band, large avatar overlapping it, name, suburb; `children` are own-profile controls. */
-export function ProfileHeader({ name, image, suburb, verified, children }: {
-  name: string; image?: string | null; suburb?: string | null; verified: boolean; children?: ReactNode;
+export function ProfileHeader({ name, image, suburb, status, children }: {
+  name: string; image?: string | null; suburb?: string | null; status?: string | null; children?: ReactNode;
 }) {
   return (
     <section aria-label="Profile" className="mb-4 overflow-hidden rounded-card bg-card shadow-card">
@@ -32,7 +32,7 @@ export function ProfileHeader({ name, image, suburb, verified, children }: {
         <Avatar name={name} src={image} size={120} className="-mt-14 ring-4 ring-card md:-mt-12" />
         <div className="min-w-0 flex-1 text-center md:pb-1 md:text-left">
           <h1 className="text-[28px] leading-tight font-bold">
-            {name} {verified && <VerifiedBadge />}
+            {name} <MemberBadge status={status} />
           </h1>
           {suburb && (
             <p className="mt-1 inline-flex items-center gap-1 text-[15px] text-muted">

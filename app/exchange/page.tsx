@@ -5,6 +5,7 @@ import { avatarSrc } from "@/lib/photos";
 import { FEED_PAGE_SIZE, listFeed } from "@/lib/exchange";
 import { Avatar, Card, EmptyState, Toast } from "../ui";
 import { CategoryChips, feedParams, FilterRow, plural, PostCard, postAction } from "./feed";
+import { OnboardingCard } from "./onboarding-card";
 import { RadiusControl } from "./radius";
 import { SuburbPrompt } from "./suburb-form";
 
@@ -15,7 +16,7 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/exchang
   const user = await requireLanding("/exchange");
   const sp = await searchParams;
   const toast = <Toast message={typeof sp.toast === "string" ? sp.toast : undefined} />;
-  if (!user.homeSuburb) return <>{toast}<SuburbPrompt /></>;
+  if (!user.homeSuburb) return <>{toast}<div className="mx-auto mb-4 max-w-[680px]"><OnboardingCard userId={user.id} /></div><SuburbPrompt /></>;
 
   const { r, c, page } = feedParams(sp);
   const rows = await listFeed(user, { radiusKm: r, category: c, page });
@@ -28,6 +29,7 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/exchang
     <div className="mx-auto flex max-w-[680px] flex-col gap-4">
       {toast}
       <h1 className="sr-only">Requests near you</h1>
+      <OnboardingCard userId={user.id} />
       <Card className="p-3">
         <div className="flex items-center gap-2">
           <Avatar name={user.name} src={avatarSrc(user.id, user.image)} />

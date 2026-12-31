@@ -131,6 +131,21 @@ export function VerifiedBadge() {
   );
 }
 
+/** Grey pill for members whose licence hasn't been checked yet. */
+export function UnverifiedBadge() {
+  return (
+    <span title="Licence not yet checked" aria-label="Unverified: licence not yet checked"
+      className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 align-middle text-xs font-medium text-muted">
+      Unverified
+    </span>
+  );
+}
+
+/** Verified tick, Unverified pill for pending members, nothing for anyone else. */
+export function MemberBadge({ status }: { status?: string | null }) {
+  return status === "verified" ? <VerifiedBadge /> : status === "pending" ? <UnverifiedBadge /> : null;
+}
+
 const footerLink = "inline-flex min-h-11 items-center hover:underline underline-offset-2"; // 44px tap target
 const iconButton = "relative flex size-11 items-center justify-center rounded-full bg-secondary text-navy hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
 const menuRow = "flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-control)] px-2 text-left text-[15px] font-medium hover:bg-surface-hover";

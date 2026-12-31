@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { CATEGORIES, CATEGORY, type Category, isCategory } from "@/lib/categories";
 import { DEFAULT_RADIUS_KM } from "@/lib/exchange";
-import { Avatar, CategoryBadge, VerifiedBadge } from "../ui";
+import { Avatar, CategoryBadge, MemberBadge } from "../ui";
 
 /** `r` (1–50 km, default 15), `c` (a category) and `page` (1–100, default 1) from Discover/Map searchParams. */
 export function feedParams(sp: Record<string, string | string[] | undefined>) {
@@ -54,7 +54,7 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" :
 
 type Post = {
   category: string; partNumber: string | null; quantity: number; description: string; photoUrl: string | null; suburb: string;
-  createdAt: Date; buyerFirstName: string; buyerImage: string | null; distanceKm?: number;
+  createdAt: Date; buyerFirstName: string; buyerImage: string | null; buyerStatus?: string | null; distanceKm?: number;
 };
 
 /**
@@ -76,7 +76,7 @@ export function PostCard({ post: p, href, name, aside, children }: { post: Post;
       <header className="flex items-start gap-3 px-4 pt-4 pb-2">
         <Avatar name={p.buyerFirstName} src={p.buyerImage} />
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1 font-semibold">{name ?? p.buyerFirstName} <VerifiedBadge /></p>
+          <p className="flex items-center gap-1 font-semibold">{name ?? p.buyerFirstName} <MemberBadge status={p.buyerStatus} /></p>
           <p className="text-[13px] text-muted">
             {p.suburb} · {ago(p.createdAt, "")}{p.distanceKm != null && ` · ${p.distanceKm.toFixed(1)} km`}
           </p>

@@ -18,12 +18,12 @@ const password = "correct-horse-battery";
 const paths = ["/", "/licence", "/exchange", "/suspended", "/admin"];
 
 const members = [
-  { key: "pending", status: "pending", role: "member", landing: "/licence" },
+  { key: "pending", status: "pending", role: "member", landing: "/exchange", also: ["/licence"] }, // trades with an Unverified badge
   { key: "declined", status: "declined", role: "member", landing: "/licence" },
   { key: "verified", status: "verified", role: "member", landing: "/exchange" },
   { key: "suspended", status: "suspended", role: "member", landing: "/suspended" },
   { key: "admin", status: "pending", role: "admin", landing: "/admin" },
-].map((m, i) => ({ ...m, email: `test+${run}-e2e-${m.key}@traderight.test`, licence: `EW${String(run).slice(-6)}${i}` }));
+].map((m, i) => ({ also: [] as string[], ...m, email: `test+${run}-e2e-${m.key}@traderight.test`, licence: `EW${String(run).slice(-6)}${i}` }));
 
 // better-auth allows ~3 sign-ins / sign-ups per 10s per IP; space them out
 let last = 0;
@@ -68,7 +68,16 @@ for (const m of members) {
 
     for (const path of paths) {
       await page.goto(path);
-      await expect(page, path).toHaveURL(m.landing);
+      await expect(page, path).toHaveURL(m.also.includes(path) ? path : m.landing);
+    }
+
+    if (m.key === "pending") {
+      await page.goto("/exchange");
+      await expect(page.getByRole("link", { name: "Upload your licence" }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
+      await expect(page.getByText("0 of 5 done")).toBeVisible();
+      await page.getByRole("button", { name: "Hide this notice" }).click();
+      await expect(page.getByRole("button", { name: "Hide this notice" })).toBeHidden();
     }
   });
 }

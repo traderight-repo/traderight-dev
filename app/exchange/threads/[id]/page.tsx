@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import { requireLanding } from "@/lib/access";
 import { canSendInThread, formatPrice, markThreadRead, threadFor } from "@/lib/exchange";
 import { reviewStateFor } from "@/lib/reviews";
-import { Avatar, VerifiedBadge } from "../../../ui";
+import { Avatar, MemberBadge } from "../../../ui";
 import { LocalTime } from "../../../ui/local-time";
 import { Report } from "../../../ui/report";
 import { Stars } from "../../member-stats";
@@ -42,7 +42,7 @@ export default async function ThreadPage({ params }: PageProps<"/exchange/thread
           <div className="min-w-0 flex-1">
             <h1 className="flex items-center gap-1 text-[15px] font-semibold">
               <Link href={`/exchange/members/${other.id}`} className="inline-flex min-h-6 flex-none items-center underline-offset-2 hover:underline">{name}</Link>
-              {other.verified && <VerifiedBadge />}
+              <MemberBadge status={other.status} />
               {other.suburb && <span className="min-w-0 truncate font-normal text-muted">· {other.suburb}</span>}
             </h1>
             <Link href={`/exchange/requests/${request.id}`} className="block truncate text-xs leading-6 text-muted underline-offset-2 hover:underline">

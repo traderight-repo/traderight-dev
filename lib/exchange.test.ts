@@ -74,8 +74,10 @@ test("request photos must be JPEG (rejected before any upload)", async () => {
   expect(await putRequestPhoto("x", new TextEncoder().encode("\x89PNG\r\n\x1a\n").buffer as ArrayBuffer)).toBeNull();
 });
 
-test("posting: verified with a suburb only, valid fields", async () => {
-  expect(await createRequest(ids.pending, { category: "parts", description: "Need a breaker" })).toEqual({ error: expect.stringMatching(/verified/) });
+test("posting: active members (verified or pending) with a suburb only, valid fields", async () => {
+  const pendingPost = await createRequest(ids.pending, { category: "parts", description: "Need a breaker" });
+  expect(pendingPost).toEqual({ id: expect.any(String) });
+  if ("id" in pendingPost) await db.delete(exchangeRequest).where(eq(exchangeRequest.id, pendingPost.id)); // keep later feed counts clean
   expect(await createRequest(ids.nosub, { category: "parts", description: "Need a breaker" })).toEqual({ error: "Set your suburb first." });
   expect(await createRequest(ids.buyer, { category: "food", description: "Need a breaker" })).toEqual({ error: expect.stringMatching(/category/) });
   expect(await createRequest(ids.buyer, { category: "parts", description: "hi" })).toEqual({ error: expect.stringMatching(/5 to 1000/) });
@@ -149,17 +151,17 @@ test("offer, accept, thread and messaging", async () => {
   expect(await sendMessage(ids.s1, a.id, "Sure")).toBeNull();
 
   const t = await threadFor(ids.buyer, a.id);
-  expect(t?.other).toEqual({ id: ids.s1, firstName: "s1", suburb: "Joondalup WA 6027", image: null, verified: true });
+  expect(t?.other).toEqual({ id: ids.s1, firstName: "s1", suburb: "Joondalup WA 6027", image: null, status: "verified" });
   expect(t?.messages.map((m) => m.body)).toEqual(["Can I grab it at 5?", "Sure"]);
   expect(await threadFor(ids.stranger, a.id)).toBeNull();
   const inbox = await listThreads(ids.s1);
-  expect(inbox.find((x) => x.offerId === a.id)).toMatchObject({ otherFirstName: "buyer", lastMessage: "Sure", isBuyer: false, otherVerified: true });
+  expect(inbox.find((x) => x.offerId === a.id)).toMatchObject({ otherFirstName: "buyer", lastMessage: "Sure", isBuyer: false, otherStatus: "verified" });
 
   // suspended mid-flow
   await db.update(user).set({ verificationStatus: "suspended" }).where(eq(user.id, ids.buyer));
   expect(await canAccessThread(ids.buyer, a.id)).toBe(false);
   expect(await sendMessage(ids.buyer, a.id, "still there?")).toBeTruthy();
-  expect((await threadFor(ids.s1, a.id))?.other.verified).toBe(false); // no tick for a suspended member
+  expect((await threadFor(ids.s1, a.id))?.other.status).toBe("suspended"); // MemberBadge shows nothing for a suspended member
   await db.update(user).set({ verificationStatus: "verified" }).where(eq(user.id, ids.buyer));
 }, 90_000); // ~40 sequential round trips to Neon
 
@@ -406,3 +408,21 @@ test("unread, Seen, the bell and the new-message email throttle", async () => {
   expect(await unreadNotificationCount(ids.buyer)).toBe(0);
   expect(await unreadNotificationCount(ids.s1)).toBeGreaterThan(0); // offer-accepted
 }, 90_000);
+
+test("pending members can offer and message (Unverified badge); declined and suspended members can't", async () => {
+  const reqId = await post("buyer", "Need 10m of 2.5mm TPS");
+  expect(await makeOffer(ids.pending, reqId, { price: "30", details: "Offcut roll", pickupSuburb: "Perth" })).toBeNull();
+  const o = await offerOf(reqId, "pending");
+  expect(await sendMessage(ids.pending, o.id, "Still need it?")).toBeNull();
+  expect(await sendMessage(ids.buyer, o.id, "Yes please")).toBeNull();
+  expect((await threadFor(ids.buyer, o.id))?.other.status).toBe("pending");
+  expect((await getRequestForViewer(ids.buyer, reqId))?.offers.find((x) => x.id === o.id)?.sellerStatus).toBe("pending");
+  for (const status of ["declined", "suspended"]) {
+    await db.update(user).set({ verificationStatus: status }).where(eq(user.id, ids.pending));
+    expect(await sendMessage(ids.pending, o.id, "hello?")).toBeTruthy();
+    expect(await canAccessThread(ids.pending, o.id)).toBe(false);
+    expect(await createRequest(ids.pending, { category: "parts", description: "Need a breaker" })).toEqual({ error: expect.stringMatching(/can't do that/) });
+  }
+  await db.update(user).set({ verificationStatus: "pending" }).where(eq(user.id, ids.pending));
+  await closeRequest(ids.buyer, reqId);
+}, 60_000);

@@ -5,7 +5,7 @@ import { MessageCircle } from "lucide-react";
 import { requireLanding } from "@/lib/access";
 import { CATEGORY, isCategory } from "@/lib/categories";
 import { formatPrice, getRequestForViewer } from "@/lib/exchange";
-import { Avatar, Card, StatusChip, Toast, VerifiedBadge } from "../../../ui";
+import { Avatar, Card, StatusChip, Toast, MemberBadge } from "../../../ui";
 import { ago, PostCard } from "../../feed";
 import { Report } from "../../../ui/report";
 import { AcceptButton } from "./accept-button";
@@ -130,7 +130,7 @@ function OfferComment({ offer: o, name, meta, children }: { offer: Offer; name: 
       <Avatar name={o.sellerFirstName} src={o.sellerImage} size={36} />
       <div className="min-w-0 flex-1">
         <div className={`inline-block max-w-full rounded-2xl px-3.5 py-2 ${accepted ? "bg-ok-tint" : "bg-paper"}`}>
-          <p className="flex items-center gap-1 text-sm font-semibold">{name} <VerifiedBadge /></p>
+          <p className="flex items-center gap-1 text-sm font-semibold">{name} <MemberBadge status={o.sellerStatus} /></p>
           <p className="font-mono text-lg font-bold">{formatPrice(o.priceCents)}</p>
           <p className="text-[15px] whitespace-pre-line">{o.details}</p>
           <p className="mt-0.5 text-[13px] text-muted">Pickup in {o.pickupSuburb}{o.sellerSuburb && ` · ${o.sellerFirstName} is from ${o.sellerSuburb}`}</p>

@@ -25,7 +25,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/exchange
 
   return (
     <>
-      <ProfileHeader name={user.name} image={stats?.image} suburb={user.homeSuburb} verified>
+      <ProfileHeader name={user.name} image={stats?.image} suburb={user.homeSuburb} status={user.verificationStatus}>
         <AvatarForm hasPhoto={!!stats?.image} />
         <Link href="#edit-details" className={`${ctaLink} bg-secondary text-navy hover:brightness-95`}>Edit profile</Link>
       </ProfileHeader>

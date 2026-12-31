@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { BadgeCheck, Check, CircleCheck, Clock } from "lucide-react";
 import { db } from "@/db";
 import { licenceSubmission } from "@/db/schema";
-import { requireLanding } from "@/lib/access";
+import { requireMember } from "@/lib/access";
 import { latestReason } from "@/lib/admin";
 import { SignOut } from "../sign-out";
 import { AuthShell } from "../ui/auth-shell";
@@ -13,7 +13,7 @@ export const metadata = { title: "Verify your licence" };
 export const instant = false; // per-request session check; no useful static shell
 
 export default async function LicencePage() {
-  const user = await requireLanding("/licence");
+  const user = await requireMember(["pending", "declined"]);
   const [open] = await db.select({ submittedAt: licenceSubmission.submittedAt }).from(licenceSubmission)
     .where(and(eq(licenceSubmission.userId, user.id), isNull(licenceSubmission.outcome)));
   const declineReason = user.verificationStatus === "declined" ? await latestReason(user.id, "decline") : undefined;

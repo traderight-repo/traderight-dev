@@ -27,7 +27,7 @@ beforeEach(() => {
   s.get.mockReset().mockResolvedValue({ statusCode: 200, stream: "bytes", blob: { contentType: "image/jpeg" } });
 });
 
-test("verified members get the photo, privately cached, from the private store", async () => {
+test("verified and pending members get the photo, privately cached, from the private store", async () => {
   const r = await req();
   expect(r.status).toBe(200);
   expect(r.headers.get("Cache-Control")).toBe("private, max-age=300");
@@ -35,8 +35,8 @@ test("verified members get the photo, privately cached, from the private store",
   expect((await ava()).status).toBe(200);
 });
 
-test("404 for signed-out, pending, declined and suspended users, without touching the store", async () => {
-  for (const u of [null, { id: "u1", verificationStatus: "pending" }, { id: "u1", verificationStatus: "declined" }, { id: "u1", verificationStatus: "suspended" }]) {
+test("404 for signed-out, declined and suspended users, without touching the store", async () => {
+  for (const u of [null, { id: "u1", verificationStatus: "declined" }, { id: "u1", verificationStatus: "suspended" }]) {
     s.user = u;
     expect((await req()).status).toBe(404);
     expect((await ava()).status).toBe(404);

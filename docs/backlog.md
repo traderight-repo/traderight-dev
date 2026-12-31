@@ -78,3 +78,4 @@ From `docs/open-beta-tasks.md` parts 2, 4 and 5.
 - [ ] Turn on Neon point-in-time restore.
 - [ ] Delete QA test data: `qa1222` accounts, "QA TEST 1222" requests, threads, report and feedback, invite `LN9S9ATZ`, and smoke/test accounts.
 - [ ] Rotate the shared test password.
+- Open sign-up, onboarding card and Web Push for offers/messages: see [onboarding-push.plan.md](onboarding-push.plan.md).

@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { feedback, user } from "@/db/schema";
-import { requireVerified } from "@/lib/exchange";
+import { requireActiveMember } from "@/lib/exchange";
 
 // Pilot feedback about the app itself: members send it from any exchange page, the admin works through it.
 
@@ -10,8 +10,8 @@ export const FEEDBACK_PER_DAY = 10;
 
 /** A verified member sends feedback. Returns an error message, or null. */
 export async function submitFeedback(userId: string, input: { message: unknown; path: unknown }): Promise<string | null> {
-  const notVerified = await requireVerified(userId);
-  if (notVerified) return notVerified;
+  const notActive = await requireActiveMember(userId);
+  if (notActive) return notActive;
   const message = typeof input.message === "string" ? input.message.trim() : "";
   if (message.length < 5 || message.length > FEEDBACK_MAX) return `Tell us in 5 to ${FEEDBACK_MAX} characters.`;
   // the page they came from; only an app path, never a full URL someone typed in
