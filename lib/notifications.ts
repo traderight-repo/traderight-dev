@@ -3,9 +3,10 @@ import { after } from "next/server";
 import { db } from "@/db";
 import { exchangeRequest, notification, offer, user } from "@/db/schema";
 import { type ExchangeEmail, sendExchangeEmail } from "@/lib/email";
+import { sendPush } from "@/lib/push";
 import { notifyUser } from "@/lib/realtime";
 
-// In-app notifications (the bell) plus the matching email. Writes happen after the event is committed and never throw.
+// In-app notifications (the bell), Web Push to their devices, plus the matching email. Writes happen after the event is committed and never throw.
 
 export type NotificationKind = ExchangeEmail | "licence-approved";
 type Member = { id: string; email: string; name: string };
@@ -34,6 +35,7 @@ export async function notify(
   } catch (e) {
     console.error("notification failed", kind, to.id, e);
   }
+  await sendPush(to.id, { title: opts.title, href: opts.href }); // never throws
   if (opts.email !== false && opts.emailKey && kind !== "licence-approved") {
     await sendExchangeEmail(kind, to, { ...opts.emailVars, [urlVar(opts.href)]: appUrl(opts.href) }, opts.emailKey);
   }
@@ -82,6 +84,7 @@ export async function notifyNewMessage(offerId: string, senderId: string, body: 
     let [n] = await db.update(notification).set({ title, createdAt: sql`now()` }).where(unreadOfThread).returning(EVENT);
     if (!n) [n] = await db.insert(notification).values({ userId: to.id, kind: "new-message", title, href, category: t.category }).returning(EVENT);
     await notifyUser(to.id, n);
+    await sendPush(to.id, { title, href }); // unthrottled, unlike the email below; never throws
 
     const col = toBuyer ? offer.buyerMessageEmailAt : offer.sellerMessageEmailAt;
     const claimed = await db.update(offer).set(toBuyer ? { buyerMessageEmailAt: sql`now()` } : { sellerMessageEmailAt: sql`now()` })

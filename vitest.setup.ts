@@ -14,3 +14,9 @@ vi.mock("@/lib/realtime", async (importActual) => ({
   notifyThread: vi.fn(async () => {}),
   notifyUser: vi.fn(async () => {}),
 }));
+
+// never send real Web Push from tests (lib/push.test.ts tests the real module against a mocked web-push)
+vi.mock("@/lib/push", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/push")>()),
+  sendPush: vi.fn(async () => {}),
+}));

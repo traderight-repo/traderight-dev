@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { notifyUser } from "@/lib/realtime";
 import { sendExchangeEmail } from "@/lib/email";
+import { sendPush } from "@/lib/push";
 
 // no DB: every query fails, to prove notify/notifyNewMessage swallow it (DB-backed behaviour is in exchange.test.ts)
 const s = vi.hoisted(() => ({ dbUp: false }));
@@ -61,4 +62,10 @@ test("snippet: trims, collapses whitespace, cuts with … only when longer", () 
   expect(snippet("exactly twenty chars")).toBe("exactly twenty chars");
   expect(snippet("short")).toBe("short");
   expect(snippet("abcdef", 3)).toBe("abc…");
+});
+
+test("notify: pushes the bell's title and link to the member's devices, even when the insert fails", async () => {
+  vi.mocked(sendPush).mockClear();
+  await notify(to, "offer-closed", { title: "Offer closed", href: "/exchange/requests/r1" });
+  expect(sendPush).toHaveBeenCalledWith("u1", { title: "Offer closed", href: "/exchange/requests/r1" });
 });
