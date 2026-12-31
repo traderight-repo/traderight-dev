@@ -5,7 +5,7 @@ import { LICENCE_TOO_BIG, MAX_LICENCE_BYTES, shrink } from "@/lib/shrink-image";
 import { Button } from "../ui";
 import { uploadLicence, type UploadState } from "./actions";
 
-export function LicenceForm({ hasPhoto }: { hasPhoto: boolean }) {
+export function LicenceForm() {
   const [state, action, pending] = useActionState(uploadLicence, {} as UploadState);
   const [preparing, setPreparing] = useState(false);
   // a photo the browser can't shrink (e.g. HEIC outside Safari) would exceed the server-action body limit and crash the page
@@ -31,7 +31,7 @@ export function LicenceForm({ hasPhoto }: { hasPhoto: boolean }) {
   return (
     <form action={action} onSubmit={(e) => { if (tooBig) e.preventDefault(); }} className="flex flex-col gap-3">
       <label htmlFor="licence" className="field-label">
-        {hasPhoto ? "Replace your licence photo" : "Photo of your electrical licence"}
+        Photo of your electrical licence
       </label>
       <input
         id="licence" name="licence" type="file" required onChange={onPick}
@@ -44,7 +44,7 @@ export function LicenceForm({ hasPhoto }: { hasPhoto: boolean }) {
         Only our verification team sees it, and it&apos;s deleted once your account is verified.
       </p>
       <p id="licence-status" role="status" className={error ? "field-error" : "text-sm text-ok-strong"}>
-        {error ?? (state.done ? "Thanks — your licence is in the queue. We aim to verify within 48 hours." : "")}
+        {error}
       </p>
       <Button disabled={pending || preparing}>
         {preparing ? "Preparing photo…" : pending ? "Uploading…" : "Upload"}

@@ -12,7 +12,7 @@ import { AvatarForm } from "./avatar-form";
 export const metadata = { title: "Profile · TradeExchange" };
 export const instant = false; // per-request session check; no useful static shell
 
-const TABS: [string, string][] = [["requests", "Requests"], ["offers", "Offers"], ["reviews", "Reviews"]];
+const TABS: [string, string][] = [["requests", "Posts"], ["offers", "Offers"], ["reviews", "Reviews"]];
 const row = "flex items-center justify-between gap-3 rounded-card bg-card px-4 py-3 shadow-card hover:bg-surface-hover";
 const ctaLink = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 font-semibold md:min-h-10";
 
@@ -56,7 +56,7 @@ async function Requests({ userId }: { userId: string }) {
   const requests = await myRequests(userId);
   if (requests.length === 0) {
     return (
-      <EmptyState icon={<ClipboardList className="size-8" />} title="No requests yet" body="Post what you need and nearby sparkies can make offers."
+      <EmptyState icon={<ClipboardList className="size-8" />} title="No posts yet" body="Post what you need and nearby sparkies can make offers."
         action={<Link href="/exchange/requests/new" className={`${ctaLink} bg-amber text-navy hover:brightness-95`}>Post a request</Link>} />
     );
   }

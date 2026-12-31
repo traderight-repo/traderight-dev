@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "../ui";
+import { PasswordInput } from "../ui/password-input";
 
 
 export function ResetPasswordForm() {
@@ -42,7 +43,7 @@ export function ResetPasswordForm() {
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="password" className="field-label">New password (8+ characters)</label>
-        <input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" className="field-input" />
+        <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password" />
       </div>
       <p role="alert" className="field-error">{error}</p>
       <Button disabled={pending}>

@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "../ui";
+import { PasswordInput } from "../ui/password-input";
 
 
 export function SignInForm() {
@@ -38,7 +39,7 @@ export function SignInForm() {
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="password" className="field-label">Password</label>
-        <input id="password" name="password" type="password" required autoComplete="current-password" className="field-input" />
+        <PasswordInput id="password" name="password" required autoComplete="current-password" />
       </div>
       <p role="alert" className="field-error">{error}</p>
       <Button disabled={pending}>
